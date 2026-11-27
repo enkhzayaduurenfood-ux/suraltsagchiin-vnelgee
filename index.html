@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Багшийн Үнэлгээний Нэгдсэн Систем</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- SheetJS (XLSX, XLS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      body {
+        background: white !important;
+        color: black !important;
+      }
+      .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl {
+        box-shadow: none !important;
+      }
+      .border {
+        border-color: #cbd5e1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header Navigation -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+            <i class="fa-solid fa-graduation-cap text-lg"></i>
+          </div>
+          <div>
+            <h1 class="font-black text-slate-900 text-base sm:text-lg leading-tight tracking-tight">Багшийн Үнэлгээний Систем</h1>
+            <p class="text-[11px] text-slate-500 font-medium">Суралцагч багшийг үнэлэх судалгааны нэгтгэл</p>
+          </div>
+        </div>
+
+        <!-- Tab Links -->
+        <nav class="flex space-x-1 sm:space-x-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200/60">
+          <button id="navTab1" onclick="switchTab(1)" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-white text-indigo-600 shadow-xs">
+            <i class="fa-solid fa-file-excel"></i>
+            <span class="hidden md:inline">1. Багшийн хуваарь</span>
+            <span class="md:hidden">1. Сонголт</span>
+          </button>
+          <button id="navTab2" onclick="switchTab(2)" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-2">
+            <i class="fa-solid fa-square-poll-vertical"></i>
+            <span class="hidden md:inline">2. Судалгааны Өгөгдөл</span>
+            <span class="md:hidden">2. Судалгаа</span>
+          </button>
+          <button id="navTab3" onclick="switchTab(3)" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-2">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span class="hidden md:inline">3. Хянах Самбар</span>
+            <span class="md:hidden">3. Самбар</span>
+          </button>
+          <button id="navTab4" onclick="switchTab(4)" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-2">
+            <i class="fa-solid fa-id-badge"></i>
+            <span class="hidden md:inline">4. Багшийн Тайлан</span>
+            <span class="md:hidden">4. Тайлан</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3">
+      <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+      <span id="toastMessage">Үйлдэл амжилттай</span>
+    </div>
+
+    <!-- ================= TAB 1: ХИЧЭЭЛ СОНГОЛТ & СУРАГЧИД ================= -->
+    <section id="tabContent1" class="space-y-6">
+      <!-- Title & Action -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-black">1</span>
+            Багшийн хуваарь оруулах
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Багшийн тухайн улирлийн хичээлийн хуваарь оруулна уу
+          </p>
+        </div>
+        <button onclick="switchTab(2)" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm shrink-0">
+          <span>Дараах: Судалгаа Оруулах</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+
+      <!-- Drag & Drop Zone -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+        <div id="dropZoneChoice" class="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-8 text-center cursor-pointer transition bg-slate-50/50 hover:bg-emerald-50/20 group">
+          <input type="file" id="inputChoiceFiles" multiple accept=".xls,.xlsx" class="hidden" />
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-white shadow-xs border border-slate-200 flex items-center justify-center text-emerald-600 group-hover:scale-110 transition duration-300">
+            <i class="fa-solid fa-file-excel text-2xl"></i>
+          </div>
+          <h3 class="mt-4 font-bold text-slate-800 text-sm">Excel файл энд чирж оруулна уу</h3>
+          
+          <div class="mt-4 inline-flex items-center px-4 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
+            Жишээ: 1б Суралцагчийн үнэлгээнд ашиглагдах мэдээлэл.xlsx
+          </div>
+        </div>
+
+        <!-- Choice Files List -->
+        <div class="mt-6">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-slate-400"></i>
+              Оруулсан файлууд:
+            </span>
+            <span id="labelChoiceSummary" class="text-[11px] text-slate-400">0 файл</span>
+          </div>
+          <div id="listChoiceFiles" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-60 overflow-y-auto p-1">
+            <div class="col-span-full text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+              Багшийн хуваарийн файл хараахан оруулаагүй байна
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detected Courses & Teachers Table -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-chalkboard-user text-indigo-600"></i>
+              Нэгтгэгдсэн Багш ба Хичээлийн Жагсаалт
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Оруулсан файлуудаас таньсан багш, хичээлийн нэр болон суралцагчдын тоо</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="statTeacherCount" class="text-xs bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-lg border border-slate-200">0 багш</span>
+            <span id="statStudentCount" class="text-xs bg-indigo-50 text-indigo-700 font-bold px-2.5 py-1 rounded-lg border border-indigo-200">0 суралцагч</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-bold">
+                <th class="p-3">#</th>
+                <th class="p-3">Багшийн нэр</th>
+                <th class="p-3">Хичээлийн код & Нэр</th>
+                <th class="p-3">Бүлэг / Анги</th>
+                <th class="p-3 text-center">Суралцагчдын тоо</th>
+                <th class="p-3 text-right">Файл</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyCoursesSummary" class="divide-y divide-slate-100 text-slate-700">
+              <tr>
+                <td colspan="6" class="p-6 text-center text-slate-400">Өгөгдөл байхгүй байна. Дээрх талбарт файл оруулна уу.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-5 flex justify-end">
+          <button onclick="switchTab(2)" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs">
+            <span>Дараах: Судалгааны Өгөгдөл Оруулах</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: СУДАЛГААНЫ ӨГӨГДӨЛ ================= -->
+    <section id="tabContent2" class="space-y-6 hidden">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-black">2</span>
+            Судалгааны Өгөгдөл Оруулах (Автомат танигчтай)
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">
+            TUSS-ийн Assessment Export файлуудыг оруулна. Хариулт бүр доторх бүлгийн код / багшийн нэрээр, эсвэл файл дээр сонгосон багш–бүлгээр холбогдоно.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="switchTab(1)" class="px-4 py-2 border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold text-slate-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>Буцах</span>
+          </button>
+          <button onclick="triggerFullAnalysis()" class="px-5 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-indigo-100">
+            <i class="fa-solid fa-bolt text-amber-300"></i>
+            <span>Нэгдсэн Анализ Хийх</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Survey Drop Zone -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+        <div id="dropZoneSurvey" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-2xl p-8 text-center cursor-pointer transition bg-slate-50/50 hover:bg-indigo-50/20 group">
+          <input type="file" id="inputSurveyFiles" multiple accept=".xls,.xlsx" class="hidden" />
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-white shadow-xs border border-slate-200 flex items-center justify-center text-indigo-600 group-hover:scale-110 transition duration-300">
+            <i class="fa-solid fa-square-poll-vertical text-2xl"></i>
+          </div>
+          <h3 class="mt-4 font-bold text-slate-800 text-sm">Судалгааны Excel файлуудыг энд чирж оруулна уу</h3>
+          <p class="text-xs text-slate-400 mt-1">эсвэл сонгох (Assessment_Export_A752.xlsx, Assessment_Export_label_1813.xlsx гэх мэт)</p>
+          <div class="mt-4 inline-flex items-center px-4 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-200">
+            Respondent, асуулт бүрийн оноо, санал сэтгэгдлийг автоматаар уншина
+          </div>
+        </div>
+
+        <!-- Survey Files Grid -->
+        <div class="mt-6">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-700">Оруулсан судалгааны файлууд:</span>
+            <span id="labelSurveyCount" class="text-[11px] text-slate-400">0 файл</span>
+          </div>
+          <div id="listSurveyCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="col-span-full text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+              Судалгааны файл хараахан оруулаагүй байна
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <button onclick="switchTab(1)" class="w-full sm:w-auto px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 border border-slate-200 rounded-xl">
+            ← Буцах: Багшийн хуваарь
+          </button>
+          <button onclick="triggerFullAnalysis()" class="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl text-xs font-black shadow-md flex items-center justify-center gap-2">
+            <i class="fa-solid fa-play"></i>
+            <span>Дараах: Нэгдсэн Анализ Хийх</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: ХЯНАХ САМБАР ================= -->
+    <section id="tabContent3" class="space-y-6 hidden">
+      <!-- Top Overview Metrics -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Нийт Багш нар</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm"><i class="fa-solid fa-users"></i></span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="dashMetricTotalTeachers" class="text-2xl font-black text-slate-900">0</span>
+            <span class="text-xs text-slate-400 font-medium">үнэлэгдсэн</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Бодит Үнэлгээний Дундаж</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm"><i class="fa-solid fa-star"></i></span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="dashMetricSchoolAvg" class="text-2xl font-black text-emerald-600">0.00</span>
+            <span class="text-xs text-slate-400 font-medium">/ <span class="js-scale">5.00</span></span>
+          </div>
+          <div class="mt-1 text-[11px] text-slate-400">Зорилтот түвшин: <strong class="js-target">4.50</strong></div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Зорилтын Биелэлт</span>
+            <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center text-sm"><i class="fa-solid fa-bullseye"></i></span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="dashMetricSatisfaction" class="text-2xl font-black text-violet-600">0%</span>
+            <span class="text-xs text-slate-400 font-medium">биелсэн</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-1.5 mt-2">
+            <div id="dashSatisfactionBar" class="bg-violet-600 h-1.5 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Судалгаанд оролцсон</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm"><i class="fa-solid fa-comment-dots"></i></span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="dashMetricTotalResponses" class="text-2xl font-black text-slate-900">0</span>
+            <span class="text-xs text-slate-400 font-medium">суралцагч</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Section -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-chart-radar text-indigo-500"></i>
+            Асуулт тус бүрийн нэгдсэн үнэлгээ (Зорилт <span class="js-target">4.50</span>)
+          </h3>
+          <div class="h-96 relative">
+            <canvas id="chartSchoolRadar"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-chart-bar text-emerald-500"></i>
+            Багш нарын Бодит Үнэлгээний Харьцуулалт (Топ)
+          </h3>
+          <div class="h-64 relative">
+            <canvas id="chartTopTeachers"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Teachers Rankings Table -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Багш нарын Нэгдсэн Үнэлгээний Хүснэгт</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Багш бүрийн нэр дээр дарж дэлгэрэнгүй тайланг харах боломжтой</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="inputSearchTeachersTable" placeholder="Багш хайх..." class="px-3 py-1.5 border border-slate-200 rounded-xl text-xs focus:outline-hidden focus:border-indigo-500" />
+            <button onclick="exportRankingsToExcel()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excel Татах</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                <th class="p-3 text-center w-12">#</th>
+                <th class="p-3">Багшийн нэр</th>
+                <th class="p-3">Заасан хичээлүүд</th>
+                <th class="p-3 text-center">Суралцагчийн тоо</th>
+                <th class="p-3 text-center">Судалгаа өгсөн</th>
+                <th class="p-3 text-center">Бодит үнэлгээ</th>
+                <th class="p-3 text-center">Зорилтын биелэлт</th>
+                <th class="p-3 text-center">Төлөв</th>
+                <th class="p-3 text-right">Үйлдэл</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyTeacherRankings" class="divide-y divide-slate-100 text-slate-700">
+              <tr>
+                <td colspan="9" class="p-6 text-center text-slate-400">Шинжилгээ хийгдээгүй байна.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: БАГШИЙН ДЭЛГЭРЭНГҮЙ ТАЙЛАН ================= -->
+    <section id="tabContent4" class="space-y-6 hidden">
+      <!-- Top Action Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs no-print">
+        <div class="flex items-center gap-3">
+          <button onclick="switchTab(3)" class="p-2 border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-600 text-xs">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Багшийн Хувийн Тайлан & Үнэлгээний Задаргаа</h2>
+            <p class="text-xs text-slate-500">Багшийн заасан хичээл бүрээр асуултууд болон суралцагчдын санал хүсэлт</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Teacher Selector -->
+          <select id="selectTeacherReport" class="px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-xl bg-white text-slate-800 focus:outline-hidden">
+            <option value="">-- Багш сонгох --</option>
+          </select>
+          <!-- Print Button -->
+          <button onclick="window.print()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+            <i class="fa-solid fa-print"></i>
+            <span>Хэвлэх (PDF)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Report Container -->
+      <div id="reportContainer" class="space-y-6">
+        <!-- Teacher Profile Card -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+            <div class="flex items-center space-x-4">
+              <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-black shadow-md shadow-indigo-100 shrink-0">
+                <span id="repTeacherInitials">Б</span>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 id="repTeacherName" class="text-xl font-black text-slate-900">Багшийн нэр</h3>
+                  <span id="repTierBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-600">—</span>
+                </div>
+                <p id="repTeacherMeta" class="text-xs text-slate-500 mt-1">Нийт суралцагч: 0 • Үнэлгээ өгсөн: 0</p>
+              </div>
+            </div>
+
+            <!-- Big Metric Score -->
+            <div class="flex items-center gap-6 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+              <div class="text-right">
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Бодит Үнэлгээ</span>
+                <div class="flex items-baseline gap-1 mt-0.5">
+                  <span id="repActualScore" class="text-3xl font-black text-indigo-600">0.00</span>
+                  <span class="text-xs font-bold text-slate-400">/ <span class="js-scale">5.00</span></span>
+                </div>
+              </div>
+              <div class="w-px h-10 bg-slate-200"></div>
+              <div>
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Зорилтын биелэлт</span>
+                <span id="repGoalPct" class="text-2xl font-black text-emerald-600 block mt-0.5">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Radar & Strengths row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div class="h-96 relative">
+              <canvas id="chartTeacherRadar"></canvas>
+            </div>
+            <div class="space-y-3 flex flex-col justify-center">
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900">
+                <div class="font-bold flex items-center gap-1.5 text-emerald-800 mb-1">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span>Давуу тал (Хамгийн өндөр үнэлэгдсэн чиглэл):</span>
+                </div>
+                <p id="repTopStrength" class="text-[11px] text-emerald-700">Өгөгдөл боловсруулагдаж байна...</p>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900">
+                <div class="font-bold flex items-center gap-1.5 text-amber-800 mb-1">
+                  <i class="fa-solid fa-triangle-exclamation"></i>
+                  <span>Анхаарах чиглэл (Сайжруулах боломж):</span>
+                </div>
+                <p id="repAttentionArea" class="text-[11px] text-amber-700">Өгөгдөл боловсруулагдаж байна...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= COURSE QUESTIONS BREAKDOWN ================= -->
+        <!-- Энд зааж буй хичээлийн нэр код байгаад доошоо асуултууд нь 1, 2... гэж жагсана -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-list-ol text-indigo-600"></i>
+              Хичээл & Судалгааны Асуулт Бүрийн Бодит Үнэлгээ
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Багшийн заасан хичээл тус бүрээр <span class="js-scale">5.00</span> авах ёстойгоос бодитоор хэд авсан дундаж оноо болон биелэлтийн хувь
+            </p>
+          </div>
+
+          <!-- Courses & Questions Dynamic Container -->
+          <div id="containerCourseQuestions" class="space-y-6">
+            <div class="text-center py-8 text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              Багш сонгогдоогүй эсвэл үнэлгээний өгөгдөл байхгүй байна
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= STUDENT FEEDBACK COMMENTS ================= -->
+        <!-- Хэн бичсэн нь харагдахгүй, 1, 2, 3 гэж дугаарласан цэвэр санал хүсэлтүүд -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-comments text-indigo-600"></i>
+                Суралцагчдын Санал, Хүсэлтүүд
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">Оюутнуудын бичсэн сэтгэгдлийг бүрэн аноним байдлаар нэгтгэв</p>
+            </div>
+            <span id="repCommentCountBadge" class="text-xs bg-indigo-50 text-indigo-700 font-bold px-2.5 py-1 rounded-lg border border-indigo-200">
+              0 сэтгэгдэл
+            </span>
+          </div>
+
+          <div id="containerStudentComments" class="space-y-2.5">
+            <p class="text-center py-6 text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              Суралцагчдаас бичгээр ирүүлсэн санал хүсэлт бүртгэгдээгүй байна
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= JAVASCRIPT APPLICATION LOGIC ================= -->
+  <script>
+    // Global Application State
+    const state = {
+      courses: [], // { id, courseCode, courseName, teacher, group, students: [] }
+      studentToCourses: {}, // { 'PM2601E348': [ { courseCode, courseName, teacher } ] }
+      choiceFiles: [], // [{ fileName, detectedTeacher, detectedCourseCode, detectedGroup, students: [] }]
+      surveyFiles: [], // [{ id, fileName, detectedCourseCode, rawRows, questionCols, commentCols, count }]
+      teacherCalculations: {}, // { 'С.Ганцэцэг': { ... } }
+      overallMetrics: {
+        totalTeachers: 0,
+        totalResponses: 0,
+        schoolAverage: 0,
+        satisfactionPct: 0,
+        questionOrder: [],
+        questionAverages: {}
+      },
+      activeTab: 1,
+      selectedReportTeacher: null
+    };
+
+    // Үнэлгээний шкал (судалгааны гарчгаас автоматаар: "1–6 оноо" гэх мэт)
+    let SCALE_MAX = 5;
+    let TARGET = 4.5;          // зорилт = шкалын 90%
+    let GOOD = 3.8;            // "сайн" босго = шкалын 76%
+    function applyScale(max) {
+      SCALE_MAX = max || 5;
+      TARGET = Number((SCALE_MAX * 0.9).toFixed(2));
+      GOOD = Number((SCALE_MAX * 0.76).toFixed(2));
+      document.querySelectorAll('.js-scale').forEach(el => el.textContent = SCALE_MAX.toFixed(2));
+      document.querySelectorAll('.js-target').forEach(el => el.textContent = TARGET.toFixed(2));
+    }
+
+    let chartSchoolRadarInstance = null;
+    let chartTopTeachersInstance = null;
+    let chartTeacherRadarInstance = null;
+
+    // Toast helper
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const msg = document.getElementById('toastMessage');
+      const icon = document.getElementById('toastIcon');
+      if (!toast || !msg) return;
+
+      msg.textContent = message;
+      if (type === 'error') {
+        icon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-base';
+      } else if (type === 'info') {
+        icon.className = 'fa-solid fa-circle-info text-sky-400 text-base';
+      } else {
+        icon.className = 'fa-solid fa-circle-check text-emerald-400 text-base';
+      }
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+
+    // Switch tab
+    window.switchTab = function(tabIndex) {
+      state.activeTab = tabIndex;
+      [1, 2, 3, 4].forEach(i => {
+        const sec = document.getElementById(`tabContent${i}`);
+        const nav = document.getElementById(`navTab${i}`);
+        if (sec) sec.classList.toggle('hidden', i !== tabIndex);
+        if (nav) {
+          if (i === tabIndex) {
+            nav.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-white text-indigo-600 shadow-xs';
+          } else {
+            nav.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center space-x-2';
+          }
+        }
+      });
+
+      if (tabIndex === 3) {
+        renderDashboardVisuals();
+      } else if (tabIndex === 4) {
+        renderTeacherReportTab();
+      }
+    };
+
+    // Normalize student code
+    function normalizeCode(raw) {
+      if (!raw) return '';
+      return String(raw)
+        .toUpperCase()
+        .replace(/\s+/g, '')
+        .replace(/Р/g, 'P')
+        .replace(/П/g, 'P')
+        .replace(/М/g, 'M')
+        .replace(/Е/g, 'E')
+        .replace(/А/g, 'A')
+        .replace(/В/g, 'B').replace(/С/g, 'C').replace(/Н/g, 'H').replace(/К/g, 'K')
+        .replace(/О/g, 'O').replace(/Т/g, 'T').replace(/Х/g, 'X').replace(/Ф/g, 'F')
+        .replace(/[‐‑–—]/g, '-');
+    }
+
+    // ================= STEP 1: 1б БАГШИЙН ХУВААРЬ PARSER =================
+    function normText(v) {
+      return String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+    }
+
+    async function parseChoiceExcelFile(file) {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, { type: 'array' });
+      const rows = [];
+
+      workbook.SheetNames.forEach(sn => {
+        const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[sn], { header: 1, defval: '' });
+        // Header мөр хайх
+        let hIdx = -1, cols = {};
+        for (let r = 0; r < Math.min(rawRows.length, 20); r++) {
+          const hdr = (rawRows[r] || []).map(normText);
+          const find = (...keys) => hdr.findIndex(h => keys.every(k => h.includes(k)));
+          const tName = find('багш', 'нэр');
+          if (tName >= 0) {
+            hIdx = r;
+            cols = {
+              year: find('хичээлийн жил'),
+              semester: find('улирал'),
+              courseCode: hdr.findIndex(h => h.includes('хичээл') && h.includes('код') && !h.includes('багш') && !h.includes('бүлг')),
+              courseName: hdr.findIndex(h => h.includes('хичээл') && h.includes('нэр') && !h.includes('багш')),
+              studentCount: find('тоо'),
+              teacherCode: find('багш', 'код'),
+              teacherName: tName,
+              group: hdr.findIndex(h => h.includes('бүлг') || h.includes('бүлэг'))
+            };
+            break;
+          }
+        }
+        if (hIdx < 0) return;
+        const g = (row, k) => cols[k] >= 0 ? String(row[cols[k]] ?? '').trim() : '';
+        for (let r = hIdx + 1; r < rawRows.length; r++) {
+          const row = rawRows[r] || [];
+          const teacher = g(row, 'teacherName');
+          if (!teacher) continue;
+          rows.push({
+            year: g(row, 'year'),
+            semester: g(row, 'semester'),
+            courseCode: g(row, 'courseCode'),
+            courseTitle: g(row, 'courseName'),
+            studentCount: parseInt(g(row, 'studentCount')) || 0,
+            teacherCode: g(row, 'teacherCode'),
+            teacher,
+            group: g(row, 'group')
+          });
+        }
+      });
+
+      if (rows.length === 0) throw new Error('1б хүснэгтийн "Багшийн нэр" багана олдсонгүй');
+      return { fileName: file.name, rows };
+    }
+
+    function mergeChoiceFilesToState() {
+      state.courses = [];
+      state.studentToCourses = {};
+      let idx = 0;
+      state.choiceFiles.forEach(cf => {
+        cf.rows.forEach(r => {
+          idx++;
+          state.courses.push({
+            id: `C_${idx}`,
+            courseCode: r.courseCode,
+            courseTitle: r.courseTitle,
+            courseName: `${r.courseCode} ${r.courseTitle}${r.group ? ` (Бүлэг ${r.group})` : ''}`.trim(),
+            teacher: r.teacher,
+            teacherCode: r.teacherCode,
+            group: r.group,
+            enrolled: r.studentCount,
+            year: r.year,
+            semester: r.semester,
+            fileName: cf.fileName
+          });
+        });
+      });
+      renderChoiceFilesList();
+      renderCoursesSummaryTable();
+      renderSurveyFilesList();
+    }
+
+    function renderChoiceFilesList() {
+      const cList = document.getElementById('listChoiceFiles');
+      const label = document.getElementById('labelChoiceSummary');
+      if (label) label.textContent = `${state.choiceFiles.length} файл`;
+
+      if (!cList) return;
+      if (state.choiceFiles.length === 0) {
+        cList.innerHTML = `<div class="col-span-full text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">Багшийн хуваарийн файл хараахан оруулаагүй байна</div>`;
+        return;
+      }
+
+      cList.innerHTML = state.choiceFiles.map(cf => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-300 transition">
+          <div class="truncate mr-2">
+            <div class="font-bold text-slate-800 text-xs truncate flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel text-emerald-600"></i>
+              <span>${cf.fileName}</span>
+            </div>
+            <div class="text-[10px] text-slate-500 mt-1">
+              Багш: <strong class="text-indigo-600">${[...new Set(cf.rows.map(r => r.teacher))].length}</strong> • Бүлэг: <strong class="text-slate-700">${cf.rows.length}</strong>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-black">
+              ${cf.rows.reduce((a, r) => a + r.studentCount, 0)} суралцагч
+            </span>
+            <button onclick="removeChoiceFile('${cf.fileName}')" class="text-slate-400 hover:text-rose-600 p-1 transition" title="Хасах">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderCoursesSummaryTable() {
+      const tbody = document.getElementById('tbodyCoursesSummary');
+      const statT = document.getElementById('statTeacherCount');
+      const statS = document.getElementById('statStudentCount');
+
+      const uniqueTeachers = new Set(state.courses.map(c => c.teacher));
+      const totalStudents = state.courses.reduce((a, c) => a + (c.enrolled || 0), 0);
+
+      if (statT) statT.textContent = `${uniqueTeachers.size} багш`;
+      if (statS) statS.textContent = `${totalStudents} суралцагч`;
+
+      if (!tbody) return;
+      if (state.courses.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Өгөгдөл байхгүй байна. Дээрх талбарт файл оруулна уу.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.courses.map((c, idx) => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="p-3 font-medium text-slate-400">${idx + 1}</td>
+          <td class="p-3 font-bold text-slate-900">${c.teacher}${c.teacherCode ? `<span class="block text-[10px] text-slate-400 font-medium">${c.teacherCode}</span>` : ''}</td>
+          <td class="p-3">
+            <span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md font-extrabold text-[11px]">${c.courseCode}</span>
+            <span class="text-slate-600 ml-1 font-medium">${c.courseTitle}</span>
+          </td>
+          <td class="p-3 text-slate-500">${c.group ? `Бүлэг ${c.group}` : '-'}</td>
+          <td class="p-3 text-center">
+            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full font-black text-[11px]">${c.enrolled}</span>
+          </td>
+          <td class="p-3 text-right text-slate-400 text-[11px] truncate max-w-xs">${c.fileName}</td>
+        </tr>
+      `).join('');
+    }
+
+    window.removeChoiceFile = function(fileName) {
+      state.choiceFiles = state.choiceFiles.filter(f => f.fileName !== fileName);
+      mergeChoiceFilesToState();
+      showToast(`'${fileName}' файл хасагдлаа`, 'info');
+    };
+
+    // Choice Dropzone Event Listeners
+    const dropZoneChoice = document.getElementById('dropZoneChoice');
+    const inputChoiceFiles = document.getElementById('inputChoiceFiles');
+
+    dropZoneChoice?.addEventListener('click', () => inputChoiceFiles?.click());
+    dropZoneChoice?.addEventListener('dragover', (e) => { e.preventDefault(); dropZoneChoice.classList.add('border-emerald-500', 'bg-emerald-50/30'); });
+    dropZoneChoice?.addEventListener('dragleave', () => { dropZoneChoice.classList.remove('border-emerald-500', 'bg-emerald-50/30'); });
+    dropZoneChoice?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZoneChoice.classList.remove('border-emerald-500', 'bg-emerald-50/30');
+      if (e.dataTransfer.files) handleChoiceFiles(e.dataTransfer.files);
+    });
+    inputChoiceFiles?.addEventListener('change', (e) => {
+      if (e.target.files) handleChoiceFiles(e.target.files);
+    });
+
+    async function handleChoiceFiles(fileList) {
+      for (const file of fileList) {
+        try {
+          const parsed = await parseChoiceExcelFile(file);
+          const existIdx = state.choiceFiles.findIndex(cf => cf.fileName === file.name);
+          if (existIdx >= 0) {
+            state.choiceFiles[existIdx] = parsed;
+          } else {
+            state.choiceFiles.push(parsed);
+          }
+        } catch (err) {
+          console.error('Error parsing choice file:', err);
+          showToast(`${file.name}: ${err.message}`, 'error');
+        }
+      }
+      mergeChoiceFilesToState();
+      showToast(`Багшийн хуваарь: ${state.courses.length} багш–бүлэг бүртгэгдлээ`, 'success');
+    }
+
+
+    // ================= STEP 2: SURVEY RAW READER =================
+    function convertTextLabelToScore(val, max) {
+      const M = max || SCALE_MAX;
+      if (val === null || val === undefined) return 0;
+      if (typeof val === 'number') return (val >= 1 && val <= M) ? val : 0;
+      const s = String(val).trim().toLowerCase();
+      if (!s) return 0;
+      // Зөвхөн цэвэр тоо эсвэл "5 - Маш сайн" хэлбэр (22-30 гэх мэт нас биш)
+      const numM = s.match(/^(\d+(?:[.,]\d+)?)(?:\s*[-–.)]\s*[^\d].*)?$/);
+      if (numM) {
+        const num = parseFloat(numM[1].replace(',', '.'));
+        return (num >= 1 && num <= M) ? num : 0;
+      }
+      // Likert текст (5 шкалаар → M шкал руу)
+      let l = 0;
+      if (/маш муу|огт хангаагүй|огт санал нийлэхгүй/i.test(s)) l = 1;
+      else if (/маш сайн|бүрэн хангасан|бүрэн санал нийлнэ/i.test(s)) l = 5;
+      else if (/санал нийлэхгүй|хангалтгүй|муу/i.test(s)) l = 2;
+      else if (/дунд|хэвийн/i.test(s)) l = 3;
+      else if (/санал нийлнэ|хангасан|сайн/i.test(s)) l = 4;
+      return l ? Number((l / 5 * M).toFixed(2)) : 0;
+    }
+
+    function detectScaleMax(text) {
+      const m = String(text).match(/1\s*[–—-]\s*(\d{1,2})\s*оноо/i) || String(text).match(/(\d{1,2})\s*оноо\s*-\s*санал бүрэн/i);
+      return m ? parseInt(m[1]) : 0;
+    }
+    const EMPTY_COMMENT_RE = /^(байхгүй|байхгүй ээ|саналгүй|санал байхгүй|шаардлагагүй\S*|үгүй|no|none|-|\.|n\/a|ok)$/i;
+    const COURSE_BLOCK_RE = /\(([A-Za-zА-Яа-яӨөҮү]{1,2}\s?\d{3,4}(?:-\d+)?)\)/;
+
+    const META_COL_RE = /^(respondent|email|e-mail|score|submitted date|submitted|огноо|и-мэйл|оноо)$/i;
+    const ID_COL_RE = /^(багш|бүлэг|хичээл|teacher|group)$|багшийн (нэр|код)|бүлгийн (код|дугаар)|бүлэг сонго|багш сонго|хичээлийн (код|нэр)|teacher name|group code/i;
+    const COMMENT_COL_RE = /(санал|сэтгэгдэл|хүсэлт|тайлбар|бичнэ үү|comment|feedback)/i;
+
+    async function parseSurveyFileRaw(file) {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      if (rawRows.length < 2) throw new Error('Судалгааны файл хоосон байна');
+
+      // Header мөр (Respondent)
+      let hIdx = 0;
+      for (let r = 0; r < Math.min(rawRows.length, 8); r++) {
+        const rs = (rawRows[r] || []).map(normText);
+        if (rs.some(v => v === 'respondent' || v.includes('respondent') || v === 'user' || v.includes('суралцагч'))) { hIdx = r; break; }
+      }
+      const h1 = rawRows[hIdx] || [];
+      // 2 мөрт header (merged бүлэг гарчиг + дэд гарчиг) эсэх
+      const next = rawRows[hIdx + 1] || [];
+      const isSubHeader = String(next[0] ?? '').trim() === '' && next.some(v => String(v).trim() !== '');
+      const h2 = isSubHeader ? next : [];
+      const dataStart = hIdx + (isSubHeader ? 2 : 1);
+
+      const width = Math.max(h1.length, h2.length);
+      const titles = [];
+      let lastGroup = '';
+      for (let c = 0; c < width; c++) {
+        const top = String(h1[c] ?? '').trim();
+        if (top) lastGroup = top;
+        const sub = String(h2[c] ?? '').trim();
+        titles[c] = sub ? (top || lastGroup ? `${top || lastGroup} — ${sub}` : sub) : (top || '');
+      }
+
+      const fileKey = file.name + '_' + file.size + '_' + Math.random().toString(36).slice(2, 7);
+      // Шкал илрүүлэх
+      let fileScale = 0;
+      h1.forEach(v => { fileScale = Math.max(fileScale, detectScaleMax(v)); });
+      if (!fileScale) fileScale = 5;
+
+      // Багана бүрийн бүлэг (хичээл) гарчиг
+      const blockOf = [], subOf = [];
+      let curBlock = '';
+      for (let c = 0; c < width; c++) {
+        const top = String(h1[c] ?? '').trim();
+        const sub = String(h2[c] ?? '').trim();
+        if (top) curBlock = top;
+        blockOf[c] = sub ? curBlock : top;   // дэд гарчиггүй бол өөрөө тусдаа
+        subOf[c] = sub || top;
+      }
+
+      const respCol = titles.findIndex(t => /respondent|^user$|суралцагч/i.test(t));
+      const userColIdx = respCol >= 0 ? respCol : 0;
+      const submittedCol = titles.findIndex(t => /submitted/i.test(t));
+
+      // Хариулагч бүрийг нэгтгэх (merged мөрүүд)
+      const respondents = [];
+      let cur = null;
+      for (let r = dataStart; r < rawRows.length; r++) {
+        const row = rawRows[r] || [];
+        if (row.every(v => String(v).trim() === '')) continue;
+        const who = String(row[userColIdx] ?? '').trim();
+        if (who || !cur) {
+          cur = { respondent: who, cells: {} };
+          respondents.push(cur);
+        }
+        for (let c = 0; c < width; c++) {
+          const v = row[c];
+          if (v === '' || v === null || v === undefined) continue;
+          (cur.cells[c] = cur.cells[c] || []).push(v);
+        }
+      }
+
+      // Баганын төрөл
+      const questionCols = [], commentCols = [], idCols = [];
+      let lastCourseBlock = null;
+      for (let c = 0; c < width; c++) {
+        const title = titles[c];
+        const blockTitle = blockOf[c];
+        const cm = blockTitle.match(COURSE_BLOCK_RE);
+        const block = cm ? { code: cm[1].replace(/\s+/g, ''), name: (blockTitle.match(/["“«]([^"”»]+)["”»]/) || [, ''])[1], title: blockTitle } : null;
+        if (block) lastCourseBlock = block;
+        if (!title || c === userColIdx || META_COL_RE.test(title.trim())) continue;
+        if (title.length <= 60 && ID_COL_RE.test(title.trim())) { idCols.push({ colIdx: c, title }); continue; }
+
+        let scored = 0, filled = 0, longText = 0;
+        const distinct = new Set();
+        respondents.forEach(rp => (rp.cells[c] || []).forEach(v => {
+          filled++; distinct.add(String(v).trim());
+          if (convertTextLabelToScore(v, fileScale) > 0) scored++;
+          if (String(v).length > 25) longText++;
+        }));
+        const mostlyScored = filled > 0 && scored >= filled * 0.6;
+        const isComment = !mostlyScored && (COMMENT_COL_RE.test(subOf[c]) || longText > 0);
+        if (isComment) {
+          // Санал багана → өмнөх хичээлийн блокт хамаарна
+          commentCols.push({ colIdx: c, title, block: block || lastCourseBlock });
+          continue;
+        }
+        if (filled > 0 && scored < filled * 0.6) continue;   // хүйс, нас гэх мэт мэдээллийн багана
+        questionCols.push({ colIdx: c, title: subOf[c], fullTitle: title, block });
+      }
+
+      // Хариулагч × хичээлийн блок бүрээр мөр үүсгэх
+      const dataRows = [];
+      const blockKeys = [...new Set(questionCols.map(q => q.block ? q.block.code : ''))];
+      respondents.forEach(rp => {
+        const idValues = [];
+        idCols.forEach(ic => (rp.cells[ic.colIdx] || []).forEach(v => idValues.push(String(v))));
+        const allValues = Object.values(rp.cells).flat().map(v => String(v));
+        blockKeys.forEach(bk => {
+          const scores = {};
+          let block = null;
+          questionCols.filter(q => (q.block ? q.block.code : '') === bk).forEach(q => {
+            block = block || q.block;
+            const vals = (rp.cells[q.colIdx] || []).map(v => convertTextLabelToScore(v, fileScale)).filter(x => x > 0);
+            if (vals.length) scores[q.title] = vals.reduce((a, b) => a + b, 0) / vals.length;
+          });
+          const comments = [];
+          commentCols.filter(cc => (cc.block ? cc.block.code : '') === bk || (!bk && !cc.block)).forEach(cc => (rp.cells[cc.colIdx] || []).forEach(v => {
+            const text = String(v).trim();
+            if (text.length > 2 && !EMPTY_COMMENT_RE.test(text)) comments.push({ question: cc.title, text });
+          }));
+          if (Object.keys(scores).length > 0 || comments.length > 0) {
+            dataRows.push({
+              studentCode: normalizeCode(rp.respondent), respondent: rp.respondent,
+              respondentKey: `${fileKey}_${respondents.indexOf(rp)}`,
+              blockCode: block ? block.code : '', blockName: block ? block.name : '',
+              scores, comments, idValues, allValues
+            });
+          }
+        });
+      });
+
+      const blocks = [...new Map(questionCols.filter(q => q.block).map(q => [q.block.code, q.block])).values()];
+
+      return {
+        id: 'SURV_' + Math.random().toString(36).substr(2, 9),
+        fileName: file.name,
+        detectedCourseCode: '',
+        assignedCourseId: '',
+        scaleMax: fileScale,
+        blocks,
+        respondentCount: respondents.filter(rp => Object.keys(rp.cells).length > 1).length,
+        questionCols,
+        commentCols,
+        idCols,
+        dataRows,
+        count: dataRows.length
+      };
+    }
+
+    // Хариултыг 1б хуваарийн багш–бүлэгт холбох
+    function matchCourseForRow(sf, row) {
+      const courses = state.courses;
+      if (!courses.length) return [];
+      const N = v => normalizeCode(v);
+      const hay = (row.idValues.length ? row.idValues : []).concat(row.allValues).map(N);
+      const hayText = (row.idValues.concat(row.allValues)).map(normText).join(' | ');
+
+      const narrow = list => {
+        if (list.length <= 1) return list;
+        let x = list.filter(c => c.group && hay.includes(N(c.group)));
+        if (!x.length) x = list.filter(c => (c.teacherCode && hay.includes(N(c.teacherCode))) || (c.teacher && hayText.includes(normText(c.teacher))));
+        if (!x.length && sf.assignedCourseId) {
+          const a = courses.find(c => c.id === sf.assignedCourseId);
+          if (a) x = list.filter(c => c.group && c.group === a.group);
+        }
+        if (!x.length) { const fn = N(sf.fileName); x = list.filter(c => c.group && fn.includes(N(c.group))); }
+        return x.length ? x : list;   // ялгах боломжгүй бол бүгдэд (хамтарсан заалт)
+      };
+
+      // 0) Судалгааны хичээлийн блокийн код (жишээ: "Бодлого судлал" (F803))
+      if (row.blockCode) {
+        const byBlock = courses.filter(c => c.courseCode && N(c.courseCode) === N(row.blockCode));
+        if (byBlock.length) return narrow(byBlock);
+      }
+
+      // 1) Бүлгийн код
+      let m = courses.filter(c => c.group && hay.includes(N(c.group)));
+      // 2) Багшийн код / нэр
+      if (!m.length) m = courses.filter(c => (c.teacherCode && hay.includes(N(c.teacherCode))) || (c.teacher && hayText.includes(normText(c.teacher))));
+      // нэг багш олон бүлэгтэй бол хичээлийн кодоор нарийсгах
+      if (m.length > 1) {
+        const byCode = m.filter(c => c.courseCode && hay.includes(N(c.courseCode)));
+        if (byCode.length) m = byCode;
+      }
+      if (m.length) return m;
+
+      // 3) Файл дээр гараар сонгосон
+      if (sf.assignedCourseId) {
+        const c = courses.find(c => c.id === sf.assignedCourseId);
+        if (c) return [c];
+      }
+      // 4) Файлын нэр дэх бүлгийн код / багшийн нэр
+      const fn = N(sf.fileName), fnt = normText(sf.fileName);
+      m = courses.filter(c => (c.group && fn.includes(N(c.group))) || (c.teacher && fnt.includes(normText(c.teacher))));
+      if (m.length === 1) return m;
+      // 5) Хуваарьт ганц бүлэг байвал
+      if (courses.length === 1) return [courses[0]];
+      return [];
+    }
+
+    window.assignSurveyCourse = function(surveyId, courseId) {
+      const sf = state.surveyFiles.find(s => s.id === surveyId);
+      if (sf) sf.assignedCourseId = courseId;
+      renderSurveyFilesList();
+    };
+
+    function renderSurveyFilesList() {
+      const cardList = document.getElementById('listSurveyCards');
+      const label = document.getElementById('labelSurveyCount');
+      if (label) label.textContent = `${state.surveyFiles.length} файл`;
+
+      if (!cardList) return;
+      if (state.surveyFiles.length === 0) {
+        cardList.innerHTML = `<div class="col-span-full text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">Судалгааны файл хараахан оруулаагүй байна</div>`;
+        return;
+      }
+
+      cardList.innerHTML = state.surveyFiles.map(s => `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2 truncate">
+              <i class="fa-solid fa-square-poll-vertical text-indigo-600 text-lg shrink-0"></i>
+              <span class="font-bold text-slate-800 text-xs truncate">${s.fileName}</span>
+            </div>
+            <button onclick="removeSurveyFile('${s.id}')" class="text-slate-400 hover:text-rose-600 p-1 text-xs transition" title="Хасах">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+          <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-200/60 pt-2">
+            <span>Асуулт: <strong class="text-slate-700">${new Set(s.questionCols.map(q => q.title)).size}</strong> • Шкал: <strong class="text-slate-700">1–${s.scaleMax}</strong></span>
+            <span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-black text-[10px]">
+              ${s.respondentCount} хариулагч
+            </span>
+          </div>
+          ${s.blocks.length ? `<div class="mt-2 flex flex-wrap gap-1">${s.blocks.map(b => {
+            const ok = state.courses.some(c => normalizeCode(c.courseCode) === normalizeCode(b.code));
+            return `<span title="${b.name}" class="text-[10px] px-1.5 py-0.5 rounded font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${b.code}${ok ? '' : ' ✕'}</span>`;
+          }).join('')}</div>` : ''}
+          <div>
+          </div>
+          ${(() => {
+            const matched = s.dataRows.filter(r => matchCourseForRow(s, r).length).length;
+            const ok = matched === s.count && s.count > 0;
+            return `
+              <div class="mt-2 text-[10px] ${ok ? 'text-emerald-700' : 'text-amber-700'} font-bold">
+                <i class="fa-solid ${ok ? 'fa-link' : 'fa-triangle-exclamation'}"></i>
+                Багштай холбогдсон: ${matched} / ${s.count} (хичээл × хариулагч)
+              </div>
+              <select onchange="assignSurveyCourse('${s.id}', this.value)" class="mt-2 w-full text-[11px] border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                <option value="">-- Холбогдохгүй хариултыг багш–бүлэгт оноох --</option>
+                ${state.courses.map(c => `<option value="${c.id}" ${s.assignedCourseId === c.id ? 'selected' : ''}>${c.teacher} • ${c.courseCode} • Бүлэг ${c.group || '-'}</option>`).join('')}
+              </select>`;
+          })()}
+        </div>
+      `).join('');
+    }
+
+    window.removeSurveyFile = function(surveyId) {
+      state.surveyFiles = state.surveyFiles.filter(s => s.id !== surveyId);
+      renderSurveyFilesList();
+      showToast('Судалгааны файл хасагдлаа', 'info');
+    };
+
+    // Survey Dropzone Event Listeners
+    const dropZoneSurvey = document.getElementById('dropZoneSurvey');
+    const inputSurveyFiles = document.getElementById('inputSurveyFiles');
+
+    dropZoneSurvey?.addEventListener('click', () => inputSurveyFiles?.click());
+    dropZoneSurvey?.addEventListener('dragover', (e) => { e.preventDefault(); dropZoneSurvey.classList.add('border-indigo-500', 'bg-indigo-50/30'); });
+    dropZoneSurvey?.addEventListener('dragleave', () => { dropZoneSurvey.classList.remove('border-indigo-500', 'bg-indigo-50/30'); });
+    dropZoneSurvey?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZoneSurvey.classList.remove('border-indigo-500', 'bg-indigo-50/30');
+      if (e.dataTransfer.files) handleSurveyFiles(e.dataTransfer.files);
+    });
+    inputSurveyFiles?.addEventListener('change', (e) => {
+      if (e.target.files) handleSurveyFiles(e.target.files);
+    });
+
+    async function handleSurveyFiles(fileList) {
+      for (const file of fileList) {
+        try {
+          const parsed = await parseSurveyFileRaw(file);
+          state.surveyFiles.push(parsed);
+        } catch (err) {
+          console.error('Error parsing survey file:', err);
+        }
+      }
+      renderSurveyFilesList();
+      showToast(`${fileList.length} судалгааны файл амжилттай татагдлаа`, 'success');
+    }
+
+
+    // ================= STEP 3 & 4: CALCULATION ENGINE =================
+    window.triggerFullAnalysis = function() {
+      if (state.choiceFiles.length === 0) {
+        showToast('1б багшийн хуваарийн файлаа эхлээд оруулна уу', 'error');
+        switchTab(1);
+        return;
+      }
+      if (state.surveyFiles.length === 0) {
+        showToast('Судалгааны файлаа оруулна уу', 'error');
+        return;
+      }
+
+      processCalculations();
+      showToast('Шинжилгээ амжилттай хийгдлээ!', 'success');
+      switchTab(3);
+    };
+
+    function processCalculations() {
+      state.teacherCalculations = {};
+
+      // Initialize all teachers from courses
+      state.courses.forEach(c => {
+        if (!state.teacherCalculations[c.teacher]) {
+          state.teacherCalculations[c.teacher] = {
+            teacherName: c.teacher,
+            courses: {},
+            totalEnrolled: 0,
+            allResponsesCount: 0,
+            groupSizes: {},          // { бүлэг: суралцагчийн тоо } — давхардуулахгүй
+            respondentSet: new Set(),
+            questionAggregates: {}, // { 'Асуултын нэр': { sum, count, values: [] } }
+            feedbackComments: []
+          };
+        }
+        if (!state.teacherCalculations[c.teacher].courses[c.courseName]) {
+          state.teacherCalculations[c.teacher].courses[c.courseName] = {
+            courseCode: c.courseCode,
+            courseName: c.courseName,
+            group: c.group,
+            enrolledCount: c.enrolled || 0,
+            questions: {},
+            comments: [],
+            respondentSet: new Set()
+          };
+          const tc = state.teacherCalculations[c.teacher];
+          const gk = c.group || c.courseName;
+          tc.groupSizes[gk] = Math.max(tc.groupSizes[gk] || 0, c.enrolled || 0);
+          tc.totalEnrolled = Object.values(tc.groupSizes).reduce((a, b) => a + b, 0);
+        }
+      });
+
+      applyScale(Math.max(...state.surveyFiles.map(sf => sf.scaleMax || 5), 5));
+
+      // Асуулгын template-ийн дарааллыг хадгалах
+      state.overallMetrics.questionOrder = [];
+      state.overallMetrics.questionAverages = {};
+      let matchedResponses = 0;
+      const matchedRespondents = new Set();
+      let totalRows = 0;
+      state.surveyFiles.forEach(sf => sf.questionCols.forEach(q => {
+        if (!state.overallMetrics.questionOrder.includes(q.title)) state.overallMetrics.questionOrder.push(q.title);
+      }));
+
+      // Process survey files
+      state.surveyFiles.forEach(sf => {
+        sf.dataRows.forEach(row => {
+          // 1б хуваарийн багш–бүлэгт холбох
+          const matchedTeachers = matchCourseForRow(sf, row).map(c => ({
+            courseCode: c.courseCode,
+            courseName: c.courseName,
+            teacher: c.teacher
+          }));
+          if (matchedTeachers.length) {
+            Object.entries(row.scores).forEach(([qTitle, score]) => {
+              const qa = state.overallMetrics.questionAverages[qTitle] || (state.overallMetrics.questionAverages[qTitle] = { sum: 0, count: 0 });
+              qa.sum += score; qa.count++;
+            });
+            matchedResponses++;
+            matchedRespondents.add(row.respondentKey);
+          }
+          totalRows++;
+
+          // Assign scores to matched teachers
+          matchedTeachers.forEach(item => {
+            const tData = state.teacherCalculations[item.teacher];
+            if (!tData) return;
+
+            tData.respondentSet.add(row.respondentKey);
+            tData.allResponsesCount = tData.respondentSet.size;
+            const cGroup = tData.courses[item.courseName];
+            if (cGroup) cGroup.respondentSet.add(row.respondentKey);
+
+            // Question scores
+            Object.entries(row.scores).forEach(([qTitle, score]) => {
+              // Overall aggregate
+              if (!tData.questionAggregates[qTitle]) {
+                tData.questionAggregates[qTitle] = { sum: 0, count: 0, values: [] };
+              }
+              tData.questionAggregates[qTitle].sum += score;
+              tData.questionAggregates[qTitle].count++;
+              tData.questionAggregates[qTitle].values.push(score);
+
+              // Course specific
+              if (cGroup) {
+                if (!cGroup.questions[qTitle]) {
+                  cGroup.questions[qTitle] = { sum: 0, count: 0, values: [] };
+                }
+                cGroup.questions[qTitle].sum += score;
+                cGroup.questions[qTitle].count++;
+                cGroup.questions[qTitle].values.push(score);
+              }
+            });
+
+            // Student Comments
+            if (row.comments && row.comments.length > 0) {
+              row.comments.forEach(cm => {
+                tData.feedbackComments.push({
+                  courseName: item.courseName,
+                  text: cm.text
+                });
+                if (cGroup) {
+                  cGroup.comments.push(cm.text);
+                }
+              });
+            }
+          });
+        });
+      });
+
+      // Calculate final averages
+      let totalSchoolScoreSum = 0;
+      let totalSchoolQuestions = 0;
+      let teachersEvaluated = 0;
+
+      Object.values(state.teacherCalculations).forEach(t => {
+        let tScoreSum = 0;
+        let tQuestionCount = 0;
+
+        Object.values(t.questionAggregates).forEach(q => {
+          tScoreSum += q.sum;
+          tQuestionCount += q.count;
+        });
+
+        t.actualScore = tQuestionCount > 0 ? Number((tScoreSum / tQuestionCount).toFixed(2)) : 0;
+        t.targetScore = TARGET;
+        t.goalSatisfactionPct = Math.min(100, Math.round((t.actualScore / TARGET) * 100));
+
+        if (t.actualScore > 0) {
+          totalSchoolScoreSum += t.actualScore;
+          teachersEvaluated++;
+        }
+      });
+
+      state.overallMetrics.totalTeachers = Object.keys(state.teacherCalculations).length;
+      state.overallMetrics.schoolAverage = teachersEvaluated > 0 ? Number((totalSchoolScoreSum / teachersEvaluated).toFixed(2)) : 0;
+      state.overallMetrics.satisfactionPct = Math.min(100, Math.round((state.overallMetrics.schoolAverage / TARGET) * 100));
+      state.overallMetrics.questionOrder = state.overallMetrics.questionOrder.filter(q => state.overallMetrics.questionAverages[q]);
+      state.overallMetrics.totalResponses = matchedRespondents.size;
+      const unmatched = totalRows - matchedResponses;
+      if (unmatched > 0) showToast(`${unmatched} хичээлийн үнэлгээ багштай холбогдсонгүй — 1б файлын хичээлийн кодыг шалгана уу`, 'info');
+
+      // Populate select dropdown
+      const sel = document.getElementById('selectTeacherReport');
+      if (sel) {
+        sel.innerHTML = '<option value="">-- Багш сонгох --</option>' + 
+          Object.keys(state.teacherCalculations).map(name => `
+            <option value="${name}">${name}</option>
+          `).join('');
+        if (state.selectedReportTeacher) sel.value = state.selectedReportTeacher;
+      }
+    }
+
+
+    // ================= RADAR HELPERS (судалгааны template-ээр) =================
+    function radarLabel(title, idx) {
+      const t = String(title).replace(/\s+/g, ' ').trim();
+      const words = t.split(' ');
+      const lines = []; let line = '';
+      for (const w of words) {
+        if ((line + ' ' + w).trim().length > 22) { lines.push(line.trim()); line = w; if (lines.length === 2) break; }
+        else line = (line + ' ' + w).trim();
+      }
+      if (lines.length < 2 && line) lines.push(line);
+      const shown = lines.join(' ');
+      if (shown.length < t.length) lines[lines.length - 1] = lines[lines.length - 1].replace(/[\s,.;:]*$/, '') + '…';
+      lines[0] = `${idx + 1}. ${lines[0]}`;
+      return lines;
+    }
+
+    function avgOf(obj) { return obj && obj.count > 0 ? Number((obj.sum / obj.count).toFixed(2)) : null; }
+
+    function buildRadarConfig(questions, datasets) {
+      // Ялгааг тод харуулахын тулд доод хязгаарыг өгөгдлөөс тооцно
+      const allV = datasets.flatMap(d => d.data).filter(v => v != null && v > 0);
+      const rMin = allV.length ? Math.max(0, Math.floor(Math.min(...allV)) - 1) : 0;
+      return {
+        type: 'radar',
+        data: { labels: questions.map((q, i) => radarLabel(q, i)), datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: 4 },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+            tooltip: {
+              callbacks: {
+                title: items => `${items[0].dataIndex + 1}. ${questions[items[0].dataIndex]}`,
+                label: item => `${item.dataset.label}: ${item.raw == null ? '—' : Number(item.raw).toFixed(2)} / ${SCALE_MAX.toFixed(2)}`
+              }
+            }
+          },
+          elements: { line: { tension: 0.05 }, point: { radius: 3, hoverRadius: 5 } },
+          scales: {
+            r: {
+              min: rMin, max: SCALE_MAX,
+              ticks: { stepSize: 1, backdropColor: 'transparent', font: { size: 9 }, color: '#94a3b8' },
+              pointLabels: { font: { size: 10, weight: '600' }, color: '#334155' },
+              grid: { color: 'rgba(148,163,184,0.25)' },
+              angleLines: { color: 'rgba(148,163,184,0.3)' }
+            }
+          }
+        }
+      };
+    }
+
+    // ================= DASHBOARD RENDERING =================
+    function renderDashboardVisuals() {
+      // Metrics
+      const mTeachers = document.getElementById('dashMetricTotalTeachers');
+      const mAvg = document.getElementById('dashMetricSchoolAvg');
+      const mSat = document.getElementById('dashMetricSatisfaction');
+      const mSatBar = document.getElementById('dashSatisfactionBar');
+      const mResp = document.getElementById('dashMetricTotalResponses');
+
+      if (mTeachers) mTeachers.textContent = state.overallMetrics.totalTeachers;
+      if (mAvg) mAvg.textContent = state.overallMetrics.schoolAverage.toFixed(2);
+      if (mSat) mSat.textContent = `${state.overallMetrics.satisfactionPct}%`;
+      if (mSatBar) mSatBar.style.width = `${state.overallMetrics.satisfactionPct}%`;
+      if (mResp) mResp.textContent = state.overallMetrics.totalResponses;
+
+      // Table Rankings
+      renderRankingsTable();
+
+      // Chart: Top Teachers
+      const ctxBar = document.getElementById('chartTopTeachers')?.getContext('2d');
+      if (ctxBar) {
+        if (chartTopTeachersInstance) chartTopTeachersInstance.destroy();
+
+        const sortedTeachers = Object.values(state.teacherCalculations)
+          .sort((a, b) => b.actualScore - a.actualScore)
+          .slice(0, 8);
+
+        chartTopTeachersInstance = new Chart(ctxBar, {
+          type: 'bar',
+          data: {
+            labels: sortedTeachers.map(t => t.teacherName),
+            datasets: [
+              {
+                label: `Бодит үнэлгээ (${SCALE_MAX})`,
+                data: sortedTeachers.map(t => t.actualScore),
+                backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                borderRadius: 8
+              },
+              {
+                label: `Зорилтот түвшин (${TARGET})`,
+                data: sortedTeachers.map(() => TARGET),
+                type: 'line',
+                borderColor: 'rgba(16, 185, 129, 1)',
+                borderWidth: 2,
+                borderDash: [5, 5],
+                pointRadius: 0,
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { min: 0, max: SCALE_MAX, ticks: { stepSize: 1 } }
+            }
+          }
+        });
+      }
+
+      // Chart: School Criteria Radar
+      const ctxRadar = document.getElementById('chartSchoolRadar')?.getContext('2d');
+      if (ctxRadar) {
+        if (chartSchoolRadarInstance) chartSchoolRadarInstance.destroy();
+
+        const qs = state.overallMetrics.questionOrder;
+        const schoolVals = qs.map(q => avgOf(state.overallMetrics.questionAverages[q]));
+        chartSchoolRadarInstance = new Chart(ctxRadar, buildRadarConfig(qs, [
+          {
+            label: 'Нэгдсэн дундаж',
+            data: schoolVals,
+            backgroundColor: 'rgba(99, 102, 241, 0.22)',
+            borderColor: 'rgba(99, 102, 241, 1)',
+            pointBackgroundColor: schoolVals.map(v => v != null && v < TARGET ? '#f59e0b' : '#6366f1'),
+            borderWidth: 2
+          },
+          {
+            label: `Зорилт (${TARGET})`,
+            data: qs.map(() => TARGET),
+            borderColor: 'rgba(16, 185, 129, 0.9)',
+            borderWidth: 1.5,
+            borderDash: [4, 4],
+            pointRadius: 0,
+            fill: false
+          }
+        ]));
+      }
+    }
+
+    function renderRankingsTable() {
+      const tbody = document.getElementById('tbodyTeacherRankings');
+      if (!tbody) return;
+
+      const teachers = Object.values(state.teacherCalculations);
+      if (teachers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-slate-400">Өгөгдөл байхгүй байна.</td></tr>`;
+        return;
+      }
+
+      teachers.sort((a, b) => b.actualScore - a.actualScore);
+
+      tbody.innerHTML = teachers.map((t, idx) => {
+        let statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600">Үнэлэгдээгүй</span>';
+        if (t.actualScore >= TARGET) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">Зорилт хангасан</span>';
+        } else if (t.actualScore >= GOOD) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800">Сайн</span>';
+        } else if (t.actualScore > 0) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">Анхаарах</span>';
+        }
+
+        const courseNames = Object.keys(t.courses).join(', ') || '-';
+
+        return `
+          <tr class="hover:bg-slate-50 transition cursor-pointer" onclick="viewTeacherDetail('${t.teacherName}')">
+            <td class="p-3 text-center font-bold text-slate-400">${idx + 1}</td>
+            <td class="p-3 font-bold text-slate-900">${t.teacherName}</td>
+            <td class="p-3 text-slate-600 font-medium truncate max-w-xs">${courseNames}</td>
+            <td class="p-3 text-center font-bold text-slate-700">${t.totalEnrolled}</td>
+            <td class="p-3 text-center font-bold text-indigo-600">${t.allResponsesCount}</td>
+            <td class="p-3 text-center font-black ${t.actualScore >= TARGET ? 'text-emerald-600' : 'text-slate-800'}">${t.actualScore > 0 ? t.actualScore.toFixed(2) : '-'}</td>
+            <td class="p-3 text-center font-black ${t.goalSatisfactionPct >= 100 ? 'text-emerald-600' : 'text-slate-700'}">${t.actualScore > 0 ? `${t.goalSatisfactionPct}%` : '-'}</td>
+            <td class="p-3 text-center">${statusBadge}</td>
+            <td class="p-3 text-right">
+              <button onclick="event.stopPropagation(); viewTeacherDetail('${t.teacherName}')" class="px-3 py-1 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 rounded-lg font-bold text-xs transition">
+                Харах
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.viewTeacherDetail = function(teacherName) {
+      state.selectedReportTeacher = teacherName;
+      const sel = document.getElementById('selectTeacherReport');
+      if (sel) sel.value = teacherName;
+      switchTab(4);
+    };
+
+    window.exportRankingsToExcel = function() {
+      const teachers = Object.values(state.teacherCalculations);
+      if (teachers.length === 0) {
+        showToast('Экспортлох өгөгдөл байхгүй', 'error');
+        return;
+      }
+
+      const rows = teachers.map((t, idx) => ({
+        '#': idx + 1,
+        'Багшийн нэр': t.teacherName,
+        'Заасан хичээлүүд': Object.keys(t.courses).join(', '),
+        'Нийт суралцагч': t.totalEnrolled,
+        'Судалгаа өгсөн': t.allResponsesCount,
+        [`Бодит үнэлгээ (${SCALE_MAX})`]: t.actualScore,
+        'Зорилтын биелэлт (%)': t.goalSatisfactionPct + '%'
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Багш_Үнэлгээ');
+      XLSX.writeFile(wb, 'Багш_нарын_нэгдсэн_үнэлгээ.xlsx');
+      showToast('Excel файл татагдлаа', 'success');
+    };
+
+
+    // ================= TEACHER REPORT (TAB 4) =================
+    document.getElementById('selectTeacherReport')?.addEventListener('change', (e) => {
+      state.selectedReportTeacher = e.target.value;
+      renderTeacherReportTab();
+    });
+
+    function renderTeacherReportTab() {
+      const teacherNames = Object.keys(state.teacherCalculations);
+      if (teacherNames.length === 0) return;
+
+      if (!state.selectedReportTeacher || !state.teacherCalculations[state.selectedReportTeacher]) {
+        state.selectedReportTeacher = teacherNames[0];
+      }
+
+      const tName = state.selectedReportTeacher;
+      const t = state.teacherCalculations[tName];
+      if (!t) return;
+
+      // Header Meta
+      const initials = document.getElementById('repTeacherInitials');
+      const nameEl = document.getElementById('repTeacherName');
+      const metaEl = document.getElementById('repTeacherMeta');
+      const tierBadge = document.getElementById('repTierBadge');
+      const scoreEl = document.getElementById('repActualScore');
+      const goalEl = document.getElementById('repGoalPct');
+
+      if (initials) initials.textContent = tName.charAt(0);
+      if (nameEl) nameEl.textContent = tName;
+      if (metaEl) metaEl.textContent = `Заасан хичээл: ${Object.keys(t.courses).length} • Суралцагчид: ${t.totalEnrolled} • Судалгаа өгсөн: ${t.allResponsesCount}`;
+      if (scoreEl) scoreEl.textContent = t.actualScore > 0 ? t.actualScore.toFixed(2) : '0.00';
+      if (goalEl) goalEl.textContent = `${t.goalSatisfactionPct}%`;
+
+      if (tierBadge) {
+        if (!t.actualScore) {
+          tierBadge.textContent = 'Үнэлгээгүй';
+          tierBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-600';
+        } else if (t.actualScore >= TARGET) {
+          tierBadge.textContent = 'Зорилт хангасан';
+          tierBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800';
+        } else if (t.actualScore >= GOOD) {
+          tierBadge.textContent = 'Сайн түвшин';
+          tierBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-indigo-100 text-indigo-800';
+        } else {
+          tierBadge.textContent = 'Анхаарах түвшин';
+          tierBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-800';
+        }
+      }
+
+      // Strengths & Improvements
+      const sortedQuestions = Object.entries(t.questionAggregates)
+        .map(([qTitle, data]) => ({
+          title: qTitle,
+          avg: data.count > 0 ? Number((data.sum / data.count).toFixed(2)) : 0
+        }))
+        .sort((a, b) => b.avg - a.avg);
+
+      const topStrengthEl = document.getElementById('repTopStrength');
+      const attentionEl = document.getElementById('repAttentionArea');
+
+      if (sortedQuestions.length > 0) {
+        const topQ = sortedQuestions[0];
+        const botQ = sortedQuestions[sortedQuestions.length - 1];
+        if (topStrengthEl) topStrengthEl.textContent = `"${topQ.title}" (${topQ.avg} / ${SCALE_MAX.toFixed(2)})`;
+        if (attentionEl) attentionEl.textContent = `"${botQ.title}" (${botQ.avg} / ${SCALE_MAX.toFixed(2)})`;
+      } else {
+        if (topStrengthEl) topStrengthEl.textContent = 'Судалгааны асуулт хараахан холбогдоогүй байна';
+        if (attentionEl) attentionEl.textContent = 'Судалгааны асуулт хараахан холбогдоогүй байна';
+      }
+
+      // Radar Chart for Teacher
+      const ctxTRadar = document.getElementById('chartTeacherRadar')?.getContext('2d');
+      if (ctxTRadar) {
+        if (chartTeacherRadarInstance) chartTeacherRadarInstance.destroy();
+
+        const qs = state.overallMetrics.questionOrder;
+        const tVals = qs.map(q => avgOf(t.questionAggregates[q]));
+        chartTeacherRadarInstance = new Chart(ctxTRadar, buildRadarConfig(qs, [
+          {
+            label: 'Багшийн үнэлгээ',
+            data: tVals,
+            backgroundColor: 'rgba(99, 102, 241, 0.22)',
+            borderColor: 'rgba(99, 102, 241, 1)',
+            pointBackgroundColor: tVals.map(v => v != null && v < TARGET ? '#f59e0b' : '#6366f1'),
+            borderWidth: 2
+          },
+          {
+            label: 'Нэгдсэн дундаж',
+            data: qs.map(q => avgOf(state.overallMetrics.questionAverages[q])),
+            borderColor: 'rgba(100, 116, 139, 0.9)',
+            backgroundColor: 'rgba(100, 116, 139, 0.05)',
+            borderWidth: 1.5,
+            pointRadius: 2,
+            fill: true
+          },
+          {
+            label: `Зорилт (${TARGET})`,
+            data: qs.map(() => TARGET),
+            borderColor: 'rgba(16, 185, 129, 0.9)',
+            borderWidth: 1.5,
+            borderDash: [4, 4],
+            pointRadius: 0,
+            fill: false
+          }
+        ]));
+      }
+
+      // RENDER COURSES & QUESTIONS BREAKDOWN
+      renderCourseQuestionsBreakdown(t);
+
+      // RENDER STUDENT COMMENTS (Anonymous 1, 2, 3...)
+      renderStudentComments(t);
+    }
+
+    function renderCourseQuestionsBreakdown(t) {
+      const container = document.getElementById('containerCourseQuestions');
+      if (!container) return;
+
+      const courseEntries = Object.entries(t.courses);
+      if (courseEntries.length === 0) {
+        container.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs">Заасан хичээл бүртгэгдээгүй байна</div>`;
+        return;
+      }
+
+      container.innerHTML = courseEntries.map(([courseName, cData], cIdx) => {
+        // Collect questions for this course or teacher
+        let questions = Object.entries(cData.questions);
+        if (questions.length === 0) {
+          questions = Object.entries(t.questionAggregates);
+        }
+
+        const questionsHtml = questions.length > 0 ? questions.map(([qTitle, qObj], qIdx) => {
+          const avgScore = qObj.count > 0 ? Number((qObj.sum / qObj.count).toFixed(2)) : 0;
+          const pct = Math.min(100, Math.round((avgScore / SCALE_MAX) * 100));
+
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 hover:border-indigo-300 transition flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex-1">
+                <div class="flex items-start gap-2">
+                  <span class="w-6 h-6 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                    ${qIdx + 1}
+                  </span>
+                  <h5 class="text-xs font-bold text-slate-800 leading-relaxed">
+                    ${qTitle}
+                  </h5>
+                </div>
+              </div>
+
+              <!-- Score Indicator: 5.00-аас хэд авсан дундаж -->
+              <div class="flex items-center gap-4 shrink-0 pl-8 md:pl-0">
+                <div class="w-32 bg-slate-200 rounded-full h-2">
+                  <div class="bg-indigo-600 h-2 rounded-full" style="width: ${pct}%"></div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs font-black text-slate-900">
+                    <span class="text-indigo-600">${avgScore.toFixed(2)}</span>
+                    <span class="text-slate-400 font-bold">/ ${SCALE_MAX.toFixed(2)}</span>
+                  </div>
+                  <span class="text-[10px] font-bold text-slate-400">Биелэлт: ${pct}%</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') : `
+          <div class="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl">
+            Энэ хичээл дээрх үнэлгээний асуулт хараахан бүртгэгдээгүй байна
+          </div>
+        `;
+
+        return `
+          <div class="rounded-xl border border-slate-200 overflow-hidden">
+            <div class="bg-indigo-900 text-white px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-book-open text-indigo-300 text-sm"></i>
+                <h4 class="font-bold text-sm tracking-tight">${cIdx + 1}. ${courseName}</h4>
+              </div>
+              <span class="text-[11px] bg-indigo-800/80 px-2.5 py-0.5 rounded-full text-indigo-200 font-bold">
+                ${cData.respondentSet ? cData.respondentSet.size : 0} / ${cData.enrolledCount} судалгаа өгсөн
+              </span>
+            </div>
+            <div class="p-4 space-y-2 bg-white">
+              ${questionsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStudentComments(t) {
+      const container = document.getElementById('containerStudentComments');
+      const badge = document.getElementById('repCommentCountBadge');
+      if (!container) return;
+
+      const comments = t.feedbackComments || [];
+      if (badge) badge.textContent = `${comments.length} сэтгэгдэл`;
+
+      if (comments.length === 0) {
+        container.innerHTML = `
+          <p class="text-center py-6 text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            Суралцагчдаас бичгээр ирүүлсэн санал хүсэлт бүртгэгдээгүй байна
+          </p>
+        `;
+        return;
+      }
+
+      container.innerHTML = comments.map((c, idx) => `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition flex items-start gap-3">
+          <span class="w-6 h-6 rounded-md bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+            ${idx + 1}
+          </span>
+          <div class="flex-1">
+            <p class="text-xs text-slate-800 leading-relaxed font-medium">${c.text}</p>
+            <span class="text-[10px] text-slate-400 mt-1 block">${c.courseName}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Initialize application on window load
+    window.onload = function() {
+      switchTab(1);
+    };
+  </script>
+</body>
+</html>
