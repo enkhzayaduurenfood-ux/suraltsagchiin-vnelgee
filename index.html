@@ -825,15 +825,15 @@
       return m ? parseInt(m[1]) : 0;
     }
     const EMPTY_COMMENT_RE = /^(байхгүй|байхгүй ээ|саналгүй|санал байхгүй|шаардлагагүй\S*|үгүй|no|none|-|\.|n\/a|ok)$/i;
-    const COURSE_BLOCK_RE = /\(\s*([A-Za-zА-Яа-яӨөҮү]{1,2}\s?-?\s?\d{3,4}(?:\s?-\s?\d+)?)\s*\)/;
-    const COURSE_CODE_ANY_RE = /(?:^|[\s"“«(])([A-Za-zА-Яа-яӨөҮү]{1,2}\s?-?\s?\d{3,4}(?:-\d+)?)(?=$|[\s)"”»,.:;])/;
+    const COURSE_BLOCK_RE = /\(\s*([A-Za-zА-Яа-яӨөҮүЁё]{1,4}\s?-?\s?\d{3,4}(?:\s?-\s?\d+)?)\s*\)/;
+    const COURSE_CODE_ANY_RE = /(?:^|[\s"“«(])([A-Za-zА-Яа-яӨөҮүЁё]{1,4}\s?-?\s?\d{3,4}(?:\s?-\s?\d+)?)(?=$|[\s)"”»,.:;])/;
 
     // Хичээлийн кодыг харьцуулах түлхүүр: кирилл/латин, зай, зураас ялгахгүй
     // (Н104, N 104, N-104, n104 → N104). Нэр буруу бичигдсэн ч кодоор холбоно.
     function codeKey(raw) {
       let k = normalizeCode(raw).replace(/H/g, 'N');
-      k = k.replace(/^([A-Z]{1,2})-?(\d)/, '$1$2');
-      const m = k.match(/[A-Z]{1,2}\d{3,4}(?:-\d+)?/);
+      k = k.replace(/^([A-ZА-ЯӨҮЁ]{1,4})[\s-]*(\d)/, '$1$2');
+      const m = k.replace(/(\d)\s*-\s*(\d)/g, '$1-$2').match(/[A-ZА-ЯӨҮЁ]{1,4}\d{3,4}(?:-\d+)?/);
       return m ? m[0] : k;
     }
     function nameKey(raw) {
@@ -1006,15 +1006,14 @@
       const hayText = (row.idValues.concat(row.allValues)).map(normText).join(' | ');
 
       const narrow = list => {
-        if (list.length <= 1) return list;
+        // 1) Хариулт доторх бүлгийн код / багшийн нэр (мөр бүрийн нотолгоо)
         let x = list.filter(c => c.group && hay.includes(N(c.group)));
         if (!x.length) x = list.filter(c => (c.teacherCode && hay.includes(N(c.teacherCode))) || (c.teacher && hayText.includes(normText(c.teacher))));
-        if (!x.length && sf.assignedCourseId) {
-          const a = courses.find(c => c.id === sf.assignedCourseId);
-          if (a) x = list.filter(c => c.group && c.group === a.group);
-        }
-        if (!x.length) { const fn = N(sf.fileName); x = list.filter(c => c.group && fn.includes(N(c.group))); }
-        return x.length ? x : list;   // ялгах боломжгүй бол бүгдэд (хамтарсан заалт)
+        if (x.length) return x;
+        // 2) Файлын бүлэг мэдэгдэж байвал зөвхөн тэр бүлгийн багш (өөр бүлгийн багшид оноохгүй)
+        const fg = fileGroup(sf);
+        if (fg) return list.filter(c => !c.group || c.group === fg);
+        return list;   // бүлэг тодорхойгүй — бүгдэд (картан дээр анхааруулга гарна)
       };
 
       // 0) Судалгааны хичээлийн блокийн код (жишээ: "Бодлого судлал" (F803))
@@ -1055,6 +1054,32 @@
       return [];
     }
 
+    // Нэг судалгааны файл ихэвчлэн нэг бүлгийнх: файлын хичээлийн кодуудтай
+    // хамгийн их давхцах 1б бүлгийг олно (тэнцвэл тодорхойгүй)
+    // Судалгааны файлын бүлэг: гараар сонгосон → файлын нэр дэх бүлгийн код → хичээлийн бүрдлээр таасан
+    function fileGroup(sf) {
+      if (sf.assignedCourseId) {
+        const a = state.courses.find(c => c.id === sf.assignedCourseId);
+        if (a && a.group) return a.group;
+      }
+      const fn = normalizeCode(sf.fileName);
+      const byName = [...new Set(state.courses.map(c => c.group).filter(g => g && fn.includes(normalizeCode(g))))];
+      if (byName.length === 1) return byName[0];
+      return inferFileGroup(sf);
+    }
+
+    function inferFileGroup(sf) {
+      const sig = state.courses.length + '|' + state.courses.map(c => c.group).join(',');
+      if (sf._grpSig === sig) return sf._grp;
+      const codes = new Set((sf.blocks || []).map(b => codeKey(b.code)).filter(Boolean));
+      const score = {};
+      state.courses.forEach(c => { if (c.group && codes.has(codeKey(c.courseCode))) score[c.group] = (score[c.group] || 0) + 1; });
+      const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
+      sf._grp = ranked.length && (ranked.length === 1 || ranked[0][1] > ranked[1][1]) ? ranked[0][0] : '';
+      sf._grpSig = sig;
+      return sf._grp;
+    }
+
     window.assignSurveyCourse = function(surveyId, courseId) {
       const sf = state.surveyFiles.find(s => s.id === surveyId);
       if (sf) sf.assignedCourseId = courseId;
@@ -1090,7 +1115,7 @@
             </span>
           </div>
           ${s.blocks.length ? `<div class="mt-2 flex flex-wrap gap-1">${s.blocks.map(b => {
-            const ok = state.courses.some(c => codeKey(c.courseCode) === codeKey(b.code) || (b.name && nameKey(c.courseTitle) === nameKey(b.name)));
+            const fg = fileGroup(s); const ok = state.courses.some(c => (!fg || !c.group || c.group === fg) && (codeKey(c.courseCode) === codeKey(b.code) || (!b.code && b.name && nameKey(c.courseTitle) === nameKey(b.name))));
             return `<span title="${b.name}" class="text-[10px] px-1.5 py-0.5 rounded font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${b.code || b.name.slice(0, 24)}${ok ? '' : ' ✕'}</span>`;
           }).join('')}</div>` : ''}
           <div>
@@ -1098,7 +1123,11 @@
           ${(() => {
             const matched = s.dataRows.filter(r => matchCourseForRow(s, r).length).length;
             const ok = matched === s.count && s.count > 0;
-            return `
+            // Нэг хичээлийн код олон багштай, бүлэг тодорхойгүй тохиолдол
+            const amb = {};
+            s.dataRows.forEach(r => { const m = matchCourseForRow(s, r); if (m.length > 1) amb[r.blockCode || r.blockName] = m.map(c => c.teacher); });
+            const ambHtml = Object.entries(amb).map(([code, ts]) => `<div class="mt-1 text-[10px] text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> ${code}: ${[...new Set(ts)].join(', ')} — бүлэг тодорхойгүй тул хоёуланд нь орсон. Доороос бүлгийг сонгоно уу.</div>`).join('');
+            return ambHtml + `
               <div class="mt-2 text-[10px] ${ok ? 'text-emerald-700' : 'text-amber-700'} font-bold">
                 <i class="fa-solid ${ok ? 'fa-link' : 'fa-triangle-exclamation'}"></i>
                 Багштай холбогдсон: ${matched} / ${s.count} (хичээл × хариулагч)
