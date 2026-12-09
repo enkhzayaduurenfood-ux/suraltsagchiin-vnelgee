@@ -391,30 +391,31 @@
             <i class="fa-solid fa-file-pdf"></i>
             <span>Энэ багшийн PDF</span>
           </button>
+          <!-- Багш сонгож татах (dropdown) -->
+          <div class="relative" id="pdfPicker">
+            <button type="button" onclick="togglePdfPicker(event)" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>Багш сонгож татах</span>
+              <i class="fa-solid fa-chevron-down text-[10px]"></i>
+            </button>
+            <div id="pdfPickerMenu" class="hidden absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-lg z-50">
+              <label class="flex items-center gap-2 px-3 py-2 border-b border-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="chkPdfAll" class="w-4 h-4 accent-indigo-600"> Бүгдийг сонгох
+              </label>
+              <div id="pdfTeacherList" class="max-h-64 overflow-y-auto py-1">
+                <p class="px-3 py-2 text-xs text-slate-400">Эхлээд нэгдсэн анализ хийнэ үү.</p>
+              </div>
+              <div class="p-2 border-t border-slate-100">
+                <button id="btnPdfDownload" onclick="downloadSelectedTeachersPdf()" class="w-full px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-download"></i>
+                  <span>Татах (<span id="pdfSelCount">0</span>)</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Олон багшийн тайланг нэг PDF болгон татах -->
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs no-print">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-file-pdf text-rose-600 mr-1"></i> Тайлан татах (PDF)</h3>
-            <p class="text-[11px] text-slate-500">Багш нараа чагтлаад нэг PDF болгон татна. Багш бүр: 1-р хуудас үнэлгээ, 2-р хуудас суралцагчдын санал.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <label class="text-xs font-bold text-slate-600 flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" id="chkPdfAll" class="w-4 h-4 accent-indigo-600"> Бүгдийг сонгох
-            </label>
-            <button id="btnPdfDownload" onclick="downloadSelectedTeachersPdf()" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
-              <i class="fa-solid fa-download"></i>
-              <span>PDF татах (<span id="pdfSelCount">0</span>)</span>
-            </button>
-          </div>
-        </div>
-        <div id="pdfTeacherList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto">
-          <p class="text-xs text-slate-400">Эхлээд нэгдсэн анализ хийнэ үү.</p>
-        </div>
-      </div>
 
       <!-- Printable Report Container -->
       <div id="reportContainer" class="space-y-6">
@@ -1410,12 +1411,12 @@
       const box = document.getElementById('pdfTeacherList');
       if (!box) return;
       const names = Object.keys(state.teacherCalculations).sort((a, b) => a.localeCompare(b, 'mn'));
-      if (!names.length) { box.innerHTML = '<p class="text-xs text-slate-400">Эхлээд нэгдсэн анализ хийнэ үү.</p>'; updatePdfCount(); return; }
+      if (!names.length) { box.innerHTML = '<p class="px-3 py-2 text-xs text-slate-400">Эхлээд нэгдсэн анализ хийнэ үү.</p>'; updatePdfCount(); return; }
       box.innerHTML = names.map((n, i) => {
         const t = state.teacherCalculations[n];
-        return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-indigo-50 cursor-pointer text-xs">
-          <input type="checkbox" class="pdf-chk w-4 h-4 accent-indigo-600" data-idx="${i}">
-          <span class="font-bold text-slate-800 truncate">${escapeHtml(n)}</span>
+        return `<label class="flex items-center gap-2 px-3 py-1.5 hover:bg-indigo-50 cursor-pointer text-xs">
+          <input type="checkbox" class="pdf-chk w-4 h-4 accent-indigo-600 shrink-0" data-idx="${i}">
+          <span class="font-semibold text-slate-800 truncate">${escapeHtml(n)}</span>
           <span class="ml-auto text-[10px] font-bold ${t.actualScore ? 'text-indigo-600' : 'text-slate-400'}">${t.actualScore ? t.actualScore.toFixed(2) : '—'}</span>
         </label>`;
       }).join('');
@@ -1440,9 +1441,19 @@
       updatePdfCount();
     });
 
+    window.togglePdfPicker = function(e) {
+      e.stopPropagation();
+      document.getElementById('pdfPickerMenu')?.classList.toggle('hidden');
+    };
+    document.addEventListener('click', e => {
+      const picker = document.getElementById('pdfPicker');
+      if (picker && !picker.contains(e.target)) document.getElementById('pdfPickerMenu')?.classList.add('hidden');
+    });
+
     window.downloadSelectedTeachersPdf = function() {
       const names = selectedPdfTeachers();
       if (!names.length) { showToast('Татах багшаа чагтлана уу', 'error'); return; }
+      document.getElementById('pdfPickerMenu')?.classList.add('hidden');
       generateTeachersPdf(names);
     };
     window.downloadCurrentTeacherPdf = function() {
@@ -1469,9 +1480,9 @@
       .rp-badge.warn{background:#fef3c7;color:#92400e}.rp-badge.na{background:#f1f5f9;color:#475569}
       .rp h3{font-size:1.1em;font-weight:800;margin:0 0 5px;color:#1e293b}
       .rp table{width:100%;border-collapse:collapse;table-layout:fixed}
-      .rp th,.rp td{border:1px solid #e2e8f0;padding:3px 4px;vertical-align:middle}
+      .rp th,.rp td{border:1px solid #e2e8f0;padding:4px 5px 5px;vertical-align:middle;line-height:1.45;overflow:visible}
       .rp th{background:#f1f5f9;font-weight:800;font-size:.85em;color:#334155;text-align:center}
-      .rp td.q{font-size:.92em}
+      .rp td.q{font-size:.92em;word-break:break-word}
       .rp td.n{text-align:center;font-weight:800}
       .rp tr.sum td{background:#eef2ff;font-weight:800}
       .rp .s-hi{background:#d1fae5}.rp .s-mid{background:#f0fdf4}.rp .s-lo{background:#fef3c7}.rp .s-bad{background:#fee2e2}
@@ -1638,8 +1649,14 @@
 
     // Хуудсыг A4-т багтаах: үсгийн хэмжээг 10px → 6.5px хүртэл багасгана
     function fitPage(el) {
-      for (let fs = 10; fs >= 6.5; fs -= 0.5) {
+      for (const fs of [10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5]) {
         el.style.fontSize = fs + 'px';
+        if (el.scrollHeight <= PDF_H) return;
+      }
+      // Үсэг хамгийн жижиг болсон ч багтахгүй бол графикийг багасгана
+      const imgs = [...el.querySelectorAll('img')];
+      for (let h = 230; imgs.length && h >= 110; h -= 20) {
+        imgs.forEach(im => { im.style.width = 'auto'; im.style.maxWidth = '100%'; im.style.height = h + 'px'; im.style.margin = '0 auto'; });
         if (el.scrollHeight <= PDF_H) return;
       }
     }
@@ -1651,10 +1668,16 @@
       }
       const btn = document.getElementById('btnPdfDownload');
       if (btn) btn.disabled = true;
-      const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PDF_W + 'px;z-index:-1';
-      host.innerHTML = `<style>${PDF_CSS}</style>`;
-      document.body.appendChild(host);
+      // Тайланг тусдаа iframe-д зурна: хуудасны Tailwind загвар (oklch өнгө, preflight)
+      // PDF-д нөлөөлж текст тасрах, алдаа гарахаас сэргийлнэ
+      const frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PDF_W + 'px;height:' + PDF_H + 'px;border:0;visibility:hidden';
+      document.body.appendChild(frame);
+      const fdoc = frame.contentDocument;
+      fdoc.open();
+      fdoc.write('<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}' + PDF_CSS + '</style></head><body></body></html>');
+      fdoc.close();
+      const host = fdoc.body;
       try {
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
@@ -1662,17 +1685,29 @@
         for (let i = 0; i < names.length; i++) {
           showToast(`PDF бэлтгэж байна: ${i + 1}/${names.length} — ${names[i]}`, 'info');
           for (const html of teacherPdfPages(names[i])) {
-            const wrap = document.createElement('div');
+            const wrap = fdoc.createElement('div');
             wrap.innerHTML = html;
             const page = wrap.firstElementChild;
             host.appendChild(page);
             fitPage(page);
-            const canvas = await html2canvas(page, { scale: 2, backgroundColor: '#ffffff', logging: false, width: PDF_W, windowWidth: PDF_W });
+            // Графикийн зургууд бүрэн ачаалагдтал хүлээнэ
+            await Promise.all([...page.querySelectorAll('img')].map(im => (im.complete && im.naturalWidth) ? null : new Promise(r => { im.onload = im.onerror = r; })));
+            await Promise.all([...page.querySelectorAll('img')].map(im => im.decode ? im.decode().catch(() => {}) : null));
+            const h2cOpt = { scale: 2, backgroundColor: '#ffffff', logging: false, width: PDF_W, height: page.scrollHeight, windowWidth: PDF_W };
+            let canvas;
+            try {
+              // Хөтчийн өөрийн зураглалаар (текст яг байрандаа) — Chrome/Edge
+              canvas = await html2canvas(page, Object.assign({ foreignObjectRendering: true }, h2cOpt));
+              if (!canvas || !canvas.width) throw new Error('empty');
+              canvas.getContext('2d').getImageData(0, 0, 1, 1);   // хөтөч зургийг хаасан эсэхийг шалгах
+            } catch (e) {
+              canvas = await html2canvas(page, h2cOpt);
+            }
             // Багтаагүй бол (маш олон санал) хэд хэдэн хуудсанд хуваана
             const pagePx = Math.round(canvas.width * (297 / 210));
             for (let y = 0; y < canvas.height; y += pagePx) {
               const sliceH = Math.min(pagePx, canvas.height - y);
-              if (sliceH < 20 && y > 0) break;
+              if (sliceH < 80 && y > 0) break;   // зөвхөн хөл хэсгийн үлдэгдэл бол алгасна
               const c2 = document.createElement('canvas');
               c2.width = canvas.width; c2.height = pagePx;
               const ctx = c2.getContext('2d');
@@ -1692,7 +1727,7 @@
         console.error(err);
         showToast('PDF үүсгэхэд алдаа гарлаа: ' + err.message, 'error');
       } finally {
-        host.remove();
+        frame.remove();
         if (btn) btn.disabled = false;
       }
     }
