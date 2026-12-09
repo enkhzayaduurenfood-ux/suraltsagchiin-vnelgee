@@ -605,6 +605,10 @@
     }
 
     // ================= STEP 1: 1б БАГШИЙН ХУВААРЬ PARSER =================
+    function escapeHtml(v) {
+      return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
     function normText(v) {
       return String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
     }
@@ -698,7 +702,7 @@
         return;
       }
 
-      cList.innerHTML = state.choiceFiles.map(cf => `
+      cList.innerHTML = state.choiceFiles.map((cf, cfIdx) => `
         <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-300 transition">
           <div class="truncate mr-2">
             <div class="font-bold text-slate-800 text-xs truncate flex items-center gap-1.5">
@@ -713,7 +717,7 @@
             <span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-black">
               ${cf.rows.reduce((a, r) => a + r.studentCount, 0)} суралцагч
             </span>
-            <button onclick="removeChoiceFile('${cf.fileName}')" class="text-slate-400 hover:text-rose-600 p-1 transition" title="Хасах">
+            <button onclick="removeChoiceFile(${cfIdx})" class="text-slate-400 hover:text-rose-600 p-1 transition" title="Хасах">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -755,8 +759,9 @@
       `).join('');
     }
 
-    window.removeChoiceFile = function(fileName) {
-      state.choiceFiles = state.choiceFiles.filter(f => f.fileName !== fileName);
+    window.removeChoiceFile = function(idx) {
+      const fileName = (state.choiceFiles[idx] || {}).fileName || '';
+      state.choiceFiles = state.choiceFiles.filter((f, i) => i !== idx);
       mergeChoiceFilesToState();
       showToast(`'${fileName}' файл хасагдлаа`, 'info');
     };
@@ -1010,10 +1015,12 @@
         let x = list.filter(c => c.group && hay.includes(N(c.group)));
         if (!x.length) x = list.filter(c => (c.teacherCode && hay.includes(N(c.teacherCode))) || (c.teacher && hayText.includes(normText(c.teacher))));
         if (x.length) return x;
-        // 2) Файлын бүлэг мэдэгдэж байвал зөвхөн тэр бүлгийн багш (өөр бүлгийн багшид оноохгүй)
+        // 2) Ганц багш бол шууд түүнд (өгөгдөл алдахгүй)
+        if (list.length <= 1) return list;
+        // 3) Нэг кодыг олон багш заадаг бол файлын бүлгээр ялгана
         const fg = fileGroup(sf);
-        if (fg) return list.filter(c => !c.group || c.group === fg);
-        return list;   // бүлэг тодорхойгүй — бүгдэд (картан дээр анхааруулга гарна)
+        if (fg) { x = list.filter(c => c.group === fg); if (x.length) return x; }
+        return list;   // ялгах боломжгүй — бүгдэд (картан дээр анхааруулга гарна)
       };
 
       // 0) Судалгааны хичээлийн блокийн код (жишээ: "Бодлого судлал" (F803))
@@ -1115,7 +1122,7 @@
             </span>
           </div>
           ${s.blocks.length ? `<div class="mt-2 flex flex-wrap gap-1">${s.blocks.map(b => {
-            const fg = fileGroup(s); const ok = state.courses.some(c => (!fg || !c.group || c.group === fg) && (codeKey(c.courseCode) === codeKey(b.code) || (!b.code && b.name && nameKey(c.courseTitle) === nameKey(b.name))));
+            const ok = state.courses.some(c => (codeKey(c.courseCode) === codeKey(b.code) || (!b.code && b.name && nameKey(c.courseTitle) === nameKey(b.name))));
             return `<span title="${b.name}" class="text-[10px] px-1.5 py-0.5 rounded font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${b.code || b.name.slice(0, 24)}${ok ? '' : ' ✕'}</span>`;
           }).join('')}</div>` : ''}
           <div>
@@ -1130,7 +1137,7 @@
             return ambHtml + `
               <div class="mt-2 text-[10px] ${ok ? 'text-emerald-700' : 'text-amber-700'} font-bold">
                 <i class="fa-solid ${ok ? 'fa-link' : 'fa-triangle-exclamation'}"></i>
-                Багштай холбогдсон: ${matched} / ${s.count} (хичээл × хариулагч)
+                Багштай холбогдсон: ${matched} / ${s.count} (хичээл × хариулагч)${fileGroup(s) ? ` • Бүлэг: ${fileGroup(s)}` : ''}
               </div>
               <select onchange="assignSurveyCourse('${s.id}', this.value)" class="mt-2 w-full text-[11px] border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
                 <option value="">-- Холбогдохгүй хариултыг багш–бүлэгт оноох --</option>
@@ -1499,6 +1506,20 @@
       }
     }
 
+    function applyTeacherSearch() {
+      const inp = document.getElementById('inputSearchTeachersTable');
+      const q = normText(inp ? inp.value : '');
+      document.querySelectorAll('#tbodyTeacherRankings tr').forEach(tr => {
+        const tds = tr.querySelectorAll('td');
+        const name = normText(tds[1] ? tds[1].textContent : tr.textContent);
+        const courses = normText(tds[2] ? tds[2].textContent : '');
+        // Нэрээр хайна; тоо орсон бол хичээлийн кодоор (жишээ: А742)
+        const hit = !q || name.includes(q) || (/\d/.test(q) && normalizeCode(courses).includes(normalizeCode(q)));
+        tr.style.display = hit ? '' : 'none';
+      });
+    }
+    document.getElementById('inputSearchTeachersTable')?.addEventListener('input', applyTeacherSearch);
+
     function renderRankingsTable() {
       const tbody = document.getElementById('tbodyTeacherRankings');
       if (!tbody) return;
@@ -1541,6 +1562,7 @@
           </tr>
         `;
       }).join('');
+      applyTeacherSearch();
     }
 
     window.viewTeacherDetail = function(teacherName) {
@@ -1557,6 +1579,7 @@
         return;
       }
 
+      teachers.sort((a, b) => b.actualScore - a.actualScore);
       const rows = teachers.map((t, idx) => ({
         '#': idx + 1,
         'Багшийн нэр': t.teacherName,
@@ -1564,7 +1587,8 @@
         'Нийт суралцагч': t.totalEnrolled,
         'Судалгаа өгсөн': t.allResponsesCount,
         [`Бодит үнэлгээ (${SCALE_MAX})`]: t.actualScore,
-        'Зорилтын биелэлт (%)': fmtPct(t.goalSatisfactionPct)
+        'Зорилтын биелэлт (%)': t.goalSatisfactionPct,
+        'Төлөв': !t.actualScore ? 'Үнэлэгдээгүй' : t.actualScore >= TARGET ? 'Зорилт хангасан' : t.actualScore >= GOOD ? 'Сайн' : 'Анхаарах'
       }));
 
       const ws = XLSX.utils.json_to_sheet(rows);
@@ -1785,7 +1809,7 @@
             ${idx + 1}
           </span>
           <div class="flex-1">
-            <p class="text-xs text-slate-800 leading-relaxed font-medium">${c.text}</p>
+            <p class="text-xs text-slate-800 leading-relaxed font-medium">${escapeHtml(c.text)}</p>
             <span class="text-[10px] text-slate-400 mt-1 block">${c.courseName}</span>
           </div>
         </div>
