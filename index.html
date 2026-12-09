@@ -532,6 +532,10 @@
       document.querySelectorAll('.js-target').forEach(el => el.textContent = TARGET.toFixed(2));
     }
 
+    // Биелэлтийн хувь = дундаж оноо / дээд оноо × 100, 2 оронтой (5.17 / 6 → 86.17%)
+    function pctOf(score) { return score > 0 ? Number(((score / SCALE_MAX) * 100).toFixed(2)) : 0; }
+    function fmtPct(v) { return `${Number(v || 0).toFixed(2)}%`; }
+
     let chartSchoolRadarInstance = null;
     let chartTopTeachersInstance = null;
     let chartTeacherRadarInstance = null;
@@ -601,6 +605,10 @@
     }
 
     // ================= STEP 1: 1б БАГШИЙН ХУВААРЬ PARSER =================
+    function escapeHtml(v) {
+      return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
     function normText(v) {
       return String(v ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
     }
@@ -694,7 +702,7 @@
         return;
       }
 
-      cList.innerHTML = state.choiceFiles.map(cf => `
+      cList.innerHTML = state.choiceFiles.map((cf, cfIdx) => `
         <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-300 transition">
           <div class="truncate mr-2">
             <div class="font-bold text-slate-800 text-xs truncate flex items-center gap-1.5">
@@ -709,7 +717,7 @@
             <span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-black">
               ${cf.rows.reduce((a, r) => a + r.studentCount, 0)} суралцагч
             </span>
-            <button onclick="removeChoiceFile('${cf.fileName}')" class="text-slate-400 hover:text-rose-600 p-1 transition" title="Хасах">
+            <button onclick="removeChoiceFile(${cfIdx})" class="text-slate-400 hover:text-rose-600 p-1 transition" title="Хасах">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -751,8 +759,9 @@
       `).join('');
     }
 
-    window.removeChoiceFile = function(fileName) {
-      state.choiceFiles = state.choiceFiles.filter(f => f.fileName !== fileName);
+    window.removeChoiceFile = function(idx) {
+      const fileName = (state.choiceFiles[idx] || {}).fileName || '';
+      state.choiceFiles = state.choiceFiles.filter((f, i) => i !== idx);
       mergeChoiceFilesToState();
       showToast(`'${fileName}' файл хасагдлаа`, 'info');
     };
@@ -821,7 +830,20 @@
       return m ? parseInt(m[1]) : 0;
     }
     const EMPTY_COMMENT_RE = /^(байхгүй|байхгүй ээ|саналгүй|санал байхгүй|шаардлагагүй\S*|үгүй|no|none|-|\.|n\/a|ok)$/i;
-    const COURSE_BLOCK_RE = /\(([A-Za-zА-Яа-яӨөҮү]{1,2}\s?\d{3,4}(?:-\d+)?)\)/;
+    const COURSE_BLOCK_RE = /\(\s*([A-Za-zА-Яа-яӨөҮүЁё]{1,4}\s?-?\s?\d{3,4}(?:\s?-\s?\d+)?)\s*\)/;
+    const COURSE_CODE_ANY_RE = /(?:^|[\s"“«(])([A-Za-zА-Яа-яӨөҮүЁё]{1,4}\s?-?\s?\d{3,4}(?:\s?-\s?\d+)?)(?=$|[\s)"”»,.:;])/;
+
+    // Хичээлийн кодыг харьцуулах түлхүүр: кирилл/латин, зай, зураас ялгахгүй
+    // (Н104, N 104, N-104, n104 → N104). Нэр буруу бичигдсэн ч кодоор холбоно.
+    function codeKey(raw) {
+      let k = normalizeCode(raw).replace(/H/g, 'N');
+      k = k.replace(/^([A-ZА-ЯӨҮЁ]{1,4})[\s-]*(\d)/, '$1$2');
+      const m = k.replace(/(\d)\s*-\s*(\d)/g, '$1-$2').match(/[A-ZА-ЯӨҮЁ]{1,4}\d{3,4}(?:-\d+)?/);
+      return m ? m[0] : k;
+    }
+    function nameKey(raw) {
+      return normText(raw).replace(/["“”«»'.,:;()\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
 
     const META_COL_RE = /^(respondent|email|e-mail|score|submitted date|submitted|огноо|и-мэйл|оноо)$/i;
     const ID_COL_RE = /^(багш|бүлэг|хичээл|teacher|group)$|багшийн (нэр|код)|бүлгийн (код|дугаар)|бүлэг сонго|багш сонго|хичээлийн (код|нэр)|teacher name|group code/i;
@@ -902,8 +924,13 @@
       for (let c = 0; c < width; c++) {
         const title = titles[c];
         const blockTitle = blockOf[c];
-        const cm = blockTitle.match(COURSE_BLOCK_RE);
-        const block = cm ? { code: cm[1].replace(/\s+/g, ''), name: (blockTitle.match(/["“«]([^"”»]+)["”»]/) || [, ''])[1], title: blockTitle } : null;
+        const cm = blockTitle.match(COURSE_BLOCK_RE) || (/хичээл/i.test(blockTitle) ? blockTitle.match(COURSE_CODE_ANY_RE) : null);
+        const qName = (blockTitle.match(/["“«]([^"”»]+)["”»]/) || [, ''])[1].trim();
+        const bCode = cm ? cm[1].replace(/\s+/g, '') : '';
+        // Код эсвэл хичээлийн нэртэй гарчиг бол хичээлийн блок
+        const block = (bCode || (qName && /хичээл/i.test(blockTitle)))
+          ? { code: bCode, name: qName, title: blockTitle, key: bCode || ('NAME:' + qName) }
+          : null;
         if (block) lastCourseBlock = block;
         if (!title || c === userColIdx || META_COL_RE.test(title.trim())) continue;
         if (title.length <= 60 && ID_COL_RE.test(title.trim())) { idCols.push({ colIdx: c, title }); continue; }
@@ -928,7 +955,7 @@
 
       // Хариулагч × хичээлийн блок бүрээр мөр үүсгэх
       const dataRows = [];
-      const blockKeys = [...new Set(questionCols.map(q => q.block ? q.block.code : ''))];
+      const blockKeys = [...new Set(questionCols.map(q => q.block ? q.block.key : ''))];
       respondents.forEach(rp => {
         const idValues = [];
         idCols.forEach(ic => (rp.cells[ic.colIdx] || []).forEach(v => idValues.push(String(v))));
@@ -936,13 +963,13 @@
         blockKeys.forEach(bk => {
           const scores = {};
           let block = null;
-          questionCols.filter(q => (q.block ? q.block.code : '') === bk).forEach(q => {
+          questionCols.filter(q => (q.block ? q.block.key : '') === bk).forEach(q => {
             block = block || q.block;
             const vals = (rp.cells[q.colIdx] || []).map(v => convertTextLabelToScore(v, fileScale)).filter(x => x > 0);
             if (vals.length) scores[q.title] = vals.reduce((a, b) => a + b, 0) / vals.length;
           });
           const comments = [];
-          commentCols.filter(cc => (cc.block ? cc.block.code : '') === bk || (!bk && !cc.block)).forEach(cc => (rp.cells[cc.colIdx] || []).forEach(v => {
+          commentCols.filter(cc => (cc.block ? cc.block.key : '') === bk || (!bk && !cc.block)).forEach(cc => (rp.cells[cc.colIdx] || []).forEach(v => {
             const text = String(v).trim();
             if (text.length > 2 && !EMPTY_COMMENT_RE.test(text)) comments.push({ question: cc.title, text });
           }));
@@ -957,7 +984,7 @@
         });
       });
 
-      const blocks = [...new Map(questionCols.filter(q => q.block).map(q => [q.block.code, q.block])).values()];
+      const blocks = [...new Map(questionCols.filter(q => q.block).map(q => [q.block.key, q.block])).values()];
 
       return {
         id: 'SURV_' + Math.random().toString(36).substr(2, 9),
@@ -984,22 +1011,30 @@
       const hayText = (row.idValues.concat(row.allValues)).map(normText).join(' | ');
 
       const narrow = list => {
-        if (list.length <= 1) return list;
+        // 1) Хариулт доторх бүлгийн код / багшийн нэр (мөр бүрийн нотолгоо)
         let x = list.filter(c => c.group && hay.includes(N(c.group)));
         if (!x.length) x = list.filter(c => (c.teacherCode && hay.includes(N(c.teacherCode))) || (c.teacher && hayText.includes(normText(c.teacher))));
-        if (!x.length && sf.assignedCourseId) {
-          const a = courses.find(c => c.id === sf.assignedCourseId);
-          if (a) x = list.filter(c => c.group && c.group === a.group);
-        }
-        if (!x.length) { const fn = N(sf.fileName); x = list.filter(c => c.group && fn.includes(N(c.group))); }
-        return x.length ? x : list;   // ялгах боломжгүй бол бүгдэд (хамтарсан заалт)
+        if (x.length) return x;
+        // 2) Ганц багш бол шууд түүнд (өгөгдөл алдахгүй)
+        if (list.length <= 1) return list;
+        // 3) Нэг кодыг олон багш заадаг бол файлын бүлгээр ялгана
+        const fg = fileGroup(sf);
+        if (fg) { x = list.filter(c => c.group === fg); if (x.length) return x; }
+        return list;   // ялгах боломжгүй — бүгдэд (картан дээр анхааруулга гарна)
       };
 
       // 0) Судалгааны хичээлийн блокийн код (жишээ: "Бодлого судлал" (F803))
       if (row.blockCode) {
-        const byBlock = courses.filter(c => c.courseCode && N(c.courseCode) === N(row.blockCode));
+        const byBlock = courses.filter(c => c.courseCode && codeKey(c.courseCode) === codeKey(row.blockCode));
         if (byBlock.length) return narrow(byBlock);
       }
+      // Код таарахгүй/байхгүй үед хичээлийн нэрээр (сүүлийн боломж)
+      if (row.blockName) {
+        const bn = nameKey(row.blockName);
+        const byName = courses.filter(c => c.courseTitle && (nameKey(c.courseTitle) === bn));
+        if (byName.length) return narrow(byName);
+      }
+      if (row.blockCode || row.blockName) return [];
 
       // 1) Бүлгийн код
       let m = courses.filter(c => c.group && hay.includes(N(c.group)));
@@ -1024,6 +1059,32 @@
       // 5) Хуваарьт ганц бүлэг байвал
       if (courses.length === 1) return [courses[0]];
       return [];
+    }
+
+    // Нэг судалгааны файл ихэвчлэн нэг бүлгийнх: файлын хичээлийн кодуудтай
+    // хамгийн их давхцах 1б бүлгийг олно (тэнцвэл тодорхойгүй)
+    // Судалгааны файлын бүлэг: гараар сонгосон → файлын нэр дэх бүлгийн код → хичээлийн бүрдлээр таасан
+    function fileGroup(sf) {
+      if (sf.assignedCourseId) {
+        const a = state.courses.find(c => c.id === sf.assignedCourseId);
+        if (a && a.group) return a.group;
+      }
+      const fn = normalizeCode(sf.fileName);
+      const byName = [...new Set(state.courses.map(c => c.group).filter(g => g && fn.includes(normalizeCode(g))))];
+      if (byName.length === 1) return byName[0];
+      return inferFileGroup(sf);
+    }
+
+    function inferFileGroup(sf) {
+      const sig = state.courses.length + '|' + state.courses.map(c => c.group).join(',');
+      if (sf._grpSig === sig) return sf._grp;
+      const codes = new Set((sf.blocks || []).map(b => codeKey(b.code)).filter(Boolean));
+      const score = {};
+      state.courses.forEach(c => { if (c.group && codes.has(codeKey(c.courseCode))) score[c.group] = (score[c.group] || 0) + 1; });
+      const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
+      sf._grp = ranked.length && (ranked.length === 1 || ranked[0][1] > ranked[1][1]) ? ranked[0][0] : '';
+      sf._grpSig = sig;
+      return sf._grp;
     }
 
     window.assignSurveyCourse = function(surveyId, courseId) {
@@ -1061,18 +1122,22 @@
             </span>
           </div>
           ${s.blocks.length ? `<div class="mt-2 flex flex-wrap gap-1">${s.blocks.map(b => {
-            const ok = state.courses.some(c => normalizeCode(c.courseCode) === normalizeCode(b.code));
-            return `<span title="${b.name}" class="text-[10px] px-1.5 py-0.5 rounded font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${b.code}${ok ? '' : ' ✕'}</span>`;
+            const ok = state.courses.some(c => (codeKey(c.courseCode) === codeKey(b.code) || (!b.code && b.name && nameKey(c.courseTitle) === nameKey(b.name))));
+            return `<span title="${b.name}" class="text-[10px] px-1.5 py-0.5 rounded font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${b.code || b.name.slice(0, 24)}${ok ? '' : ' ✕'}</span>`;
           }).join('')}</div>` : ''}
           <div>
           </div>
           ${(() => {
             const matched = s.dataRows.filter(r => matchCourseForRow(s, r).length).length;
             const ok = matched === s.count && s.count > 0;
-            return `
+            // Нэг хичээлийн код олон багштай, бүлэг тодорхойгүй тохиолдол
+            const amb = {};
+            s.dataRows.forEach(r => { const m = matchCourseForRow(s, r); if (m.length > 1) amb[r.blockCode || r.blockName] = m.map(c => c.teacher); });
+            const ambHtml = Object.entries(amb).map(([code, ts]) => `<div class="mt-1 text-[10px] text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> ${code}: ${[...new Set(ts)].join(', ')} — бүлэг тодорхойгүй тул хоёуланд нь орсон. Доороос бүлгийг сонгоно уу.</div>`).join('');
+            return ambHtml + `
               <div class="mt-2 text-[10px] ${ok ? 'text-emerald-700' : 'text-amber-700'} font-bold">
                 <i class="fa-solid ${ok ? 'fa-link' : 'fa-triangle-exclamation'}"></i>
-                Багштай холбогдсон: ${matched} / ${s.count} (хичээл × хариулагч)
+                Багштай холбогдсон: ${matched} / ${s.count} (хичээл × хариулагч)${fileGroup(s) ? ` • Бүлэг: ${fileGroup(s)}` : ''}
               </div>
               <select onchange="assignSurveyCourse('${s.id}', this.value)" class="mt-2 w-full text-[11px] border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
                 <option value="">-- Холбогдохгүй хариултыг багш–бүлэгт оноох --</option>
@@ -1109,7 +1174,15 @@
       for (const file of fileList) {
         try {
           const parsed = await parseSurveyFileRaw(file);
-          state.surveyFiles.push(parsed);
+          parsed.fileSize = file.size;
+          // Нэг файлыг давхар оруулбал хариулт давхар тоологдохгүй — орлуулна
+          const dup = state.surveyFiles.findIndex(sf => sf.fileName === file.name && sf.fileSize === file.size);
+          if (dup >= 0) {
+            state.surveyFiles[dup] = parsed;
+            showToast(`${file.name} өмнө оруулсан тул шинэчиллээ`, 'info');
+          } else {
+            state.surveyFiles.push(parsed);
+          }
         } catch (err) {
           console.error('Error parsing survey file:', err);
         }
@@ -1264,7 +1337,7 @@
 
         t.actualScore = tQuestionCount > 0 ? Number((tScoreSum / tQuestionCount).toFixed(2)) : 0;
         t.targetScore = TARGET;
-        t.goalSatisfactionPct = Math.min(100, Math.round((t.actualScore / TARGET) * 100));
+        t.goalSatisfactionPct = pctOf(t.actualScore);   // 6 онооноос хувь
 
         if (t.actualScore > 0) {
           totalSchoolScoreSum += t.actualScore;
@@ -1274,7 +1347,7 @@
 
       state.overallMetrics.totalTeachers = Object.keys(state.teacherCalculations).length;
       state.overallMetrics.schoolAverage = teachersEvaluated > 0 ? Number((totalSchoolScoreSum / teachersEvaluated).toFixed(2)) : 0;
-      state.overallMetrics.satisfactionPct = Math.min(100, Math.round((state.overallMetrics.schoolAverage / TARGET) * 100));
+      state.overallMetrics.satisfactionPct = pctOf(state.overallMetrics.schoolAverage);
       state.overallMetrics.questionOrder = state.overallMetrics.questionOrder.filter(q => state.overallMetrics.questionAverages[q]);
       state.overallMetrics.totalResponses = matchedRespondents.size;
       const unmatched = totalRows - matchedResponses;
@@ -1355,7 +1428,7 @@
 
       if (mTeachers) mTeachers.textContent = state.overallMetrics.totalTeachers;
       if (mAvg) mAvg.textContent = state.overallMetrics.schoolAverage.toFixed(2);
-      if (mSat) mSat.textContent = `${state.overallMetrics.satisfactionPct}%`;
+      if (mSat) mSat.textContent = fmtPct(state.overallMetrics.satisfactionPct);
       if (mSatBar) mSatBar.style.width = `${state.overallMetrics.satisfactionPct}%`;
       if (mResp) mResp.textContent = state.overallMetrics.totalResponses;
 
@@ -1433,6 +1506,20 @@
       }
     }
 
+    function applyTeacherSearch() {
+      const inp = document.getElementById('inputSearchTeachersTable');
+      const q = normText(inp ? inp.value : '');
+      document.querySelectorAll('#tbodyTeacherRankings tr').forEach(tr => {
+        const tds = tr.querySelectorAll('td');
+        const name = normText(tds[1] ? tds[1].textContent : tr.textContent);
+        const courses = normText(tds[2] ? tds[2].textContent : '');
+        // Нэрээр хайна; тоо орсон бол хичээлийн кодоор (жишээ: А742)
+        const hit = !q || name.includes(q) || (/\d/.test(q) && normalizeCode(courses).includes(normalizeCode(q)));
+        tr.style.display = hit ? '' : 'none';
+      });
+    }
+    document.getElementById('inputSearchTeachersTable')?.addEventListener('input', applyTeacherSearch);
+
     function renderRankingsTable() {
       const tbody = document.getElementById('tbodyTeacherRankings');
       if (!tbody) return;
@@ -1465,7 +1552,7 @@
             <td class="p-3 text-center font-bold text-slate-700">${t.totalEnrolled}</td>
             <td class="p-3 text-center font-bold text-indigo-600">${t.allResponsesCount}</td>
             <td class="p-3 text-center font-black ${t.actualScore >= TARGET ? 'text-emerald-600' : 'text-slate-800'}">${t.actualScore > 0 ? t.actualScore.toFixed(2) : '-'}</td>
-            <td class="p-3 text-center font-black ${t.goalSatisfactionPct >= 100 ? 'text-emerald-600' : 'text-slate-700'}">${t.actualScore > 0 ? `${t.goalSatisfactionPct}%` : '-'}</td>
+            <td class="p-3 text-center font-black ${t.actualScore >= TARGET ? 'text-emerald-600' : 'text-slate-700'}">${t.actualScore > 0 ? fmtPct(t.goalSatisfactionPct) : '-'}</td>
             <td class="p-3 text-center">${statusBadge}</td>
             <td class="p-3 text-right">
               <button onclick="event.stopPropagation(); viewTeacherDetail('${t.teacherName}')" class="px-3 py-1 bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 rounded-lg font-bold text-xs transition">
@@ -1475,6 +1562,7 @@
           </tr>
         `;
       }).join('');
+      applyTeacherSearch();
     }
 
     window.viewTeacherDetail = function(teacherName) {
@@ -1491,6 +1579,7 @@
         return;
       }
 
+      teachers.sort((a, b) => b.actualScore - a.actualScore);
       const rows = teachers.map((t, idx) => ({
         '#': idx + 1,
         'Багшийн нэр': t.teacherName,
@@ -1498,7 +1587,8 @@
         'Нийт суралцагч': t.totalEnrolled,
         'Судалгаа өгсөн': t.allResponsesCount,
         [`Бодит үнэлгээ (${SCALE_MAX})`]: t.actualScore,
-        'Зорилтын биелэлт (%)': t.goalSatisfactionPct + '%'
+        'Зорилтын биелэлт (%)': t.goalSatisfactionPct,
+        'Төлөв': !t.actualScore ? 'Үнэлэгдээгүй' : t.actualScore >= TARGET ? 'Зорилт хангасан' : t.actualScore >= GOOD ? 'Сайн' : 'Анхаарах'
       }));
 
       const ws = XLSX.utils.json_to_sheet(rows);
@@ -1539,7 +1629,7 @@
       if (nameEl) nameEl.textContent = tName;
       if (metaEl) metaEl.textContent = `Заасан хичээл: ${Object.keys(t.courses).length} • Суралцагчид: ${t.totalEnrolled} • Судалгаа өгсөн: ${t.allResponsesCount}`;
       if (scoreEl) scoreEl.textContent = t.actualScore > 0 ? t.actualScore.toFixed(2) : '0.00';
-      if (goalEl) goalEl.textContent = `${t.goalSatisfactionPct}%`;
+      if (goalEl) goalEl.textContent = fmtPct(t.goalSatisfactionPct);
 
       if (tierBadge) {
         if (!t.actualScore) {
@@ -1641,7 +1731,7 @@
 
         const questionsHtml = questions.length > 0 ? questions.map(([qTitle, qObj], qIdx) => {
           const avgScore = qObj.count > 0 ? Number((qObj.sum / qObj.count).toFixed(2)) : 0;
-          const pct = Math.min(100, Math.round((avgScore / SCALE_MAX) * 100));
+          const pct = pctOf(avgScore);
 
           return `
             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 hover:border-indigo-300 transition flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -1666,7 +1756,7 @@
                     <span class="text-indigo-600">${avgScore.toFixed(2)}</span>
                     <span class="text-slate-400 font-bold">/ ${SCALE_MAX.toFixed(2)}</span>
                   </div>
-                  <span class="text-[10px] font-bold text-slate-400">Биелэлт: ${pct}%</span>
+                  <span class="text-[10px] font-bold text-slate-400">Биелэлт: ${fmtPct(pct)}</span>
                 </div>
               </div>
             </div>
@@ -1719,7 +1809,7 @@
             ${idx + 1}
           </span>
           <div class="flex-1">
-            <p class="text-xs text-slate-800 leading-relaxed font-medium">${c.text}</p>
+            <p class="text-xs text-slate-800 leading-relaxed font-medium">${escapeHtml(c.text)}</p>
             <span class="text-[10px] text-slate-400 mt-1 block">${c.courseName}</span>
           </div>
         </div>
