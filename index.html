@@ -12,6 +12,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- PDF тайлан татах -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
     body {
@@ -384,10 +387,32 @@
             <option value="">-- Багш сонгох --</option>
           </select>
           <!-- Print Button -->
-          <button onclick="window.print()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
-            <i class="fa-solid fa-print"></i>
-            <span>Хэвлэх (PDF)</span>
+          <button onclick="downloadCurrentTeacherPdf()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Энэ багшийн PDF</span>
           </button>
+        </div>
+      </div>
+
+      <!-- Олон багшийн тайланг нэг PDF болгон татах -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-file-pdf text-rose-600 mr-1"></i> Тайлан татах (PDF)</h3>
+            <p class="text-[11px] text-slate-500">Багш нараа чагтлаад нэг PDF болгон татна. Багш бүр: 1-р хуудас үнэлгээ, 2-р хуудас суралцагчдын санал.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600 flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" id="chkPdfAll" class="w-4 h-4 accent-indigo-600"> Бүгдийг сонгох
+            </label>
+            <button id="btnPdfDownload" onclick="downloadSelectedTeachersPdf()" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-download"></i>
+              <span>PDF татах (<span id="pdfSelCount">0</span>)</span>
+            </button>
+          </div>
+        </div>
+        <div id="pdfTeacherList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto">
+          <p class="text-xs text-slate-400">Эхлээд нэгдсэн анализ хийнэ үү.</p>
         </div>
       </div>
 
@@ -829,7 +854,12 @@
       const m = String(text).match(/1\s*[–—-]\s*(\d{1,2})\s*оноо/i) || String(text).match(/(\d{1,2})\s*оноо\s*-\s*санал бүрэн/i);
       return m ? parseInt(m[1]) : 0;
     }
-    const EMPTY_COMMENT_RE = /^(байхгүй|байхгүй ээ|саналгүй|санал байхгүй|шаардлагагүй\S*|үгүй|no|none|-|\.|n\/a|ok)$/i;
+    // "Санал байхгүй", "Байхгүй ээ", "...", "-" гэх мэт агуулгагүй хариултыг санал гэж тооцохгүй
+    const EMPTY_COMMENT_RE = /^(байхгүй( ээ| байна)?|саналгүй( байна)?|санал (байхгүй|алга)( байна)?|онцын санал байхгүй|одоогоор (санал )?байхгүй|шаардлагагүй\S*|үгүй|алга|no|none|nothing|n\/a|ok|ок)$/i;
+    function isEmptyComment(text) {
+      const k = String(text || '').toLowerCase().replace(/[.,!?…\-–—_*"'«»()\s]+/g, ' ').trim();
+      return k.length < 2 || EMPTY_COMMENT_RE.test(k);
+    }
     const COURSE_BLOCK_RE = /\(\s*([A-Za-zА-Яа-яӨөҮүЁё]{1,4}\s?-?\s?\d{3,4}(?:\s?-\s?\d+)?)\s*\)/;
     const COURSE_CODE_ANY_RE = /(?:^|[\s"“«(])([A-Za-zА-Яа-яӨөҮүЁё]{1,4}\s?-?\s?\d{3,4}(?:\s?-\s?\d+)?)(?=$|[\s)"”»,.:;])/;
 
@@ -971,7 +1001,7 @@
           const comments = [];
           commentCols.filter(cc => (cc.block ? cc.block.key : '') === bk || (!bk && !cc.block)).forEach(cc => (rp.cells[cc.colIdx] || []).forEach(v => {
             const text = String(v).trim();
-            if (text.length > 2 && !EMPTY_COMMENT_RE.test(text)) comments.push({ question: cc.title, text });
+            if (!isEmptyComment(text)) comments.push({ question: cc.title, text });
           }));
           if (Object.keys(scores).length > 0 || comments.length > 0) {
             dataRows.push({
@@ -1362,8 +1392,310 @@
           `).join('');
         if (state.selectedReportTeacher) sel.value = state.selectedReportTeacher;
       }
+      renderPdfTeacherList();
     }
 
+
+    // ================= PDF ТАЙЛАН (нягт: 1 хуудас үнэлгээ + 1 хуудас санал) =================
+    const PDF_W = 794, PDF_H = 1123;   // A4, 96dpi
+
+    function tierOf(score) {
+      if (!score) return { label: 'Үнэлэгдээгүй', cls: 'na' };
+      if (score >= TARGET) return { label: 'Зорилт хангасан', cls: 'ok' };
+      if (score >= GOOD) return { label: 'Сайн түвшин', cls: 'good' };
+      return { label: 'Анхаарах', cls: 'warn' };
+    }
+
+    function renderPdfTeacherList() {
+      const box = document.getElementById('pdfTeacherList');
+      if (!box) return;
+      const names = Object.keys(state.teacherCalculations).sort((a, b) => a.localeCompare(b, 'mn'));
+      if (!names.length) { box.innerHTML = '<p class="text-xs text-slate-400">Эхлээд нэгдсэн анализ хийнэ үү.</p>'; updatePdfCount(); return; }
+      box.innerHTML = names.map((n, i) => {
+        const t = state.teacherCalculations[n];
+        return `<label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-indigo-50 cursor-pointer text-xs">
+          <input type="checkbox" class="pdf-chk w-4 h-4 accent-indigo-600" data-idx="${i}">
+          <span class="font-bold text-slate-800 truncate">${escapeHtml(n)}</span>
+          <span class="ml-auto text-[10px] font-bold ${t.actualScore ? 'text-indigo-600' : 'text-slate-400'}">${t.actualScore ? t.actualScore.toFixed(2) : '—'}</span>
+        </label>`;
+      }).join('');
+      box._names = names;
+      box.querySelectorAll('.pdf-chk').forEach(c => c.addEventListener('change', updatePdfCount));
+      const all = document.getElementById('chkPdfAll');
+      if (all) all.checked = false;
+      updatePdfCount();
+    }
+
+    function selectedPdfTeachers() {
+      const box = document.getElementById('pdfTeacherList');
+      if (!box || !box._names) return [];
+      return [...box.querySelectorAll('.pdf-chk:checked')].map(c => box._names[+c.dataset.idx]);
+    }
+    function updatePdfCount() {
+      const el = document.getElementById('pdfSelCount');
+      if (el) el.textContent = selectedPdfTeachers().length;
+    }
+    document.getElementById('chkPdfAll')?.addEventListener('change', e => {
+      document.querySelectorAll('#pdfTeacherList .pdf-chk').forEach(c => c.checked = e.target.checked);
+      updatePdfCount();
+    });
+
+    window.downloadSelectedTeachersPdf = function() {
+      const names = selectedPdfTeachers();
+      if (!names.length) { showToast('Татах багшаа чагтлана уу', 'error'); return; }
+      generateTeachersPdf(names);
+    };
+    window.downloadCurrentTeacherPdf = function() {
+      const sel = document.getElementById('selectTeacherReport');
+      const name = (sel && sel.value) || state.selectedReportTeacher;
+      if (!name) { showToast('Эхлээд багшаа сонгоно уу', 'error'); return; }
+      generateTeachersPdf([name]);
+    };
+
+    const PDF_CSS = `
+      .rp{width:${PDF_W}px;min-height:${PDF_H}px;box-sizing:border-box;padding:34px 38px;background:#fff;color:#0f172a;
+          font-family:'Segoe UI',Arial,sans-serif;font-size:10px;line-height:1.35;position:relative}
+      .rp *{box-sizing:border-box}
+      .rp-top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #4f46e5;padding-bottom:8px;margin-bottom:10px}
+      .rp-k{font-size:.85em;color:#64748b;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+      .rp-name{font-size:1.9em;font-weight:800;margin-top:2px}
+      .rp-meta{font-size:.9em;color:#475569;text-align:right}
+      .rp-kpis{display:flex;gap:6px;margin-bottom:10px}
+      .rp-kpi{flex:1;border:1px solid #e2e8f0;border-radius:6px;padding:5px 7px}
+      .rp-kpi b{display:block;font-size:1.45em;font-weight:800;color:#1e1b4b}
+      .rp-kpi span{font-size:.8em;color:#64748b;font-weight:700}
+      .rp-badge{display:inline-block;padding:1px 7px;border-radius:9px;font-weight:800;font-size:.9em}
+      .rp-badge.ok{background:#d1fae5;color:#065f46}.rp-badge.good{background:#e0e7ff;color:#3730a3}
+      .rp-badge.warn{background:#fef3c7;color:#92400e}.rp-badge.na{background:#f1f5f9;color:#475569}
+      .rp h3{font-size:1.1em;font-weight:800;margin:0 0 5px;color:#1e293b}
+      .rp table{width:100%;border-collapse:collapse;table-layout:fixed}
+      .rp th,.rp td{border:1px solid #e2e8f0;padding:3px 4px;vertical-align:middle}
+      .rp th{background:#f1f5f9;font-weight:800;font-size:.85em;color:#334155;text-align:center}
+      .rp td.q{font-size:.92em}
+      .rp td.n{text-align:center;font-weight:800}
+      .rp tr.sum td{background:#eef2ff;font-weight:800}
+      .rp .s-hi{background:#d1fae5}.rp .s-mid{background:#f0fdf4}.rp .s-lo{background:#fef3c7}.rp .s-bad{background:#fee2e2}
+      .rp-notes{display:flex;gap:6px;margin-top:8px}
+      .rp-note{flex:1;border-radius:6px;padding:5px 7px;font-size:.92em}
+      .rp-note.g{background:#ecfdf5;border:1px solid #a7f3d0}.rp-note.w{background:#fffbeb;border:1px solid #fde68a}
+      .rp-foot{position:absolute;left:38px;right:38px;bottom:16px;font-size:8px;color:#94a3b8;display:flex;justify-content:space-between}
+      .rp-cmt-course{break-inside:avoid;margin-bottom:6px}
+      .rp-cmt-course h4{margin:0 0 2px;font-size:.95em;font-weight:800;color:#3730a3;border-bottom:1px solid #e0e7ff}
+      .rp-cmts{column-count:2;column-gap:14px}
+      .rp-cmt{break-inside:avoid;margin:0 0 2px;padding-left:8px;text-indent:-8px}
+      .rp-cmt i{color:#6366f1;font-style:normal;font-weight:800}
+    `;
+
+    function scoreCls(v) {
+      if (v == null) return '';
+      const r = v / SCALE_MAX;
+      return r >= 0.9 ? 's-hi' : r >= 0.8 ? 's-mid' : r >= 0.65 ? 's-lo' : 's-bad';
+    }
+
+    // Chart.js графикийг PDF-д зураг болгон оруулах
+    function chartImg(config, w, h) {
+      if (!window.Chart) return '';
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + w + 'px;height:' + h + 'px';
+      document.body.appendChild(cv);
+      let url = '';
+      try {
+        config.options = Object.assign({ responsive: false, maintainAspectRatio: false, animation: false, devicePixelRatio: 2 }, config.options || {});
+        const ch = new Chart(cv.getContext('2d'), config);
+        url = cv.toDataURL('image/png');
+        ch.destroy();
+      } catch (e) { console.error(e); }
+      cv.remove();
+      return url;
+    }
+
+    function teacherPdfPages(name) {
+      const t = state.teacherCalculations[name];
+      const tier = tierOf(t.actualScore);
+      const courses = Object.values(t.courses).filter(c => c.respondentSet && c.respondentSet.size > 0);
+      const shownCourses = courses.length ? courses : Object.values(t.courses);
+      const qs = state.overallMetrics.questionOrder.filter(q => shownCourses.some(c => c.questions[q]));
+      const any = state.courses.find(c => c.teacher === name) || {};
+      const period = [any.year, any.semester].filter(Boolean).join(' • ');
+      const today = new Date().toISOString().slice(0, 10);
+      const avgQ = q => {
+        let s = 0, n = 0;
+        shownCourses.forEach(c => { const o = c.questions[q]; if (o) { s += o.sum; n += o.count; } });
+        return n ? s / n : null;
+      };
+      const courseAvg = c => {
+        let s = 0, n = 0;
+        Object.values(c.questions).forEach(o => { s += o.sum; n += o.count; });
+        return n ? s / n : null;
+      };
+      const f2 = v => v == null ? '—' : v.toFixed(2);
+
+      const header = (sub) => `
+        <div class="rp-top">
+          <div><div class="rp-k">Багшийн үнэлгээний тайлан · ${sub}</div><div class="rp-name">${escapeHtml(name)}</div></div>
+          <div class="rp-meta">${escapeHtml(period)}<br>Шкал: 1–${SCALE_MAX} · Зорилт: ${TARGET.toFixed(2)}</div>
+        </div>`;
+      const foot = (pg) => `<div class="rp-foot"><span>Суралцагч багшийг үнэлэх судалгааны нэгтгэл</span><span>${today} · ${pg}</span></div>`;
+
+      // --- 1-р хуудас: үнэлгээ ---
+      const qRows = qs.map((q, i) => {
+        const a = avgQ(q);
+        return `<tr><td class="n" style="width:22px">${i + 1}</td><td class="q">${escapeHtml(q)}</td>
+          ${shownCourses.map(c => { const o = c.questions[q]; const v = o && o.count ? o.sum / o.count : null; return `<td class="n ${scoreCls(v)}">${f2(v)}</td>`; }).join('')}
+          <td class="n ${scoreCls(a)}">${f2(a)}</td></tr>`;
+      }).join('');
+      const ranked = qs.map(q => ({ q, v: avgQ(q) })).filter(x => x.v != null).sort((a, b) => b.v - a.v);
+      const top = ranked[0], bot = ranked[ranked.length - 1];
+      const colW = Math.max(46, Math.min(70, Math.floor(300 / Math.max(1, shownCourses.length + 1))));
+
+      // --- Графикууд ---
+      const tVals = qs.map(q => { const v = avgQ(q); return v == null ? null : Number(v.toFixed(2)); });
+      const sVals = qs.map(q => { const o = state.overallMetrics.questionAverages[q]; return o && o.count ? Number((o.sum / o.count).toFixed(2)) : null; });
+      const allV = tVals.concat(sVals).filter(v => v != null);
+      const rMin = allV.length ? Math.max(0, Math.floor(Math.min(...allV)) - 1) : 0;
+      const radarUrl = qs.length >= 3 ? chartImg({
+        type: 'radar',
+        data: { labels: qs.map((q, i) => String(i + 1)), datasets: [
+          { label: 'Багш', data: tVals, borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.18)', borderWidth: 2, pointRadius: 2.5, pointBackgroundColor: '#4f46e5' },
+          { label: 'Нэгдсэн дундаж', data: sVals, borderColor: '#94a3b8', backgroundColor: 'rgba(148,163,184,0.06)', borderWidth: 1.5, pointRadius: 1.5 },
+          { label: 'Зорилт ' + TARGET.toFixed(2), data: qs.map(() => TARGET), borderColor: '#10b981', borderDash: [4, 3], borderWidth: 1.2, pointRadius: 0, fill: false }
+        ] },
+        options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 9, font: { size: 10 } } } },
+          scales: { r: { min: rMin, max: SCALE_MAX, ticks: { stepSize: 1, font: { size: 8 }, backdropColor: 'transparent', color: '#94a3b8' },
+            pointLabels: { font: { size: 11, weight: '700' }, color: '#334155' }, grid: { color: 'rgba(148,163,184,0.3)' }, angleLines: { color: 'rgba(148,163,184,0.3)' } } } }
+      }, 340, 270) : '';
+      const cAvgs = shownCourses.map(c => { const v = courseAvg(c); return v == null ? 0 : Number(v.toFixed(2)); });
+      const barUrl = shownCourses.length ? chartImg({
+        type: 'bar',
+        data: { labels: shownCourses.map(c => [c.courseCode || '', c.group || '']), datasets: [
+          { label: 'Дундаж оноо', data: cAvgs, backgroundColor: cAvgs.map(v => v >= TARGET ? '#10b981' : v >= GOOD ? '#6366f1' : '#f59e0b'), borderRadius: 4, maxBarThickness: 42 },
+          { type: 'line', label: 'Зорилт ' + TARGET.toFixed(2), data: shownCourses.map(() => TARGET), borderColor: '#10b981', borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0 }
+        ] },
+        options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 9, font: { size: 10 } } } },
+          scales: { y: { min: Math.max(0, Math.floor(Math.min(...cAvgs.filter(v => v > 0), TARGET)) - 1), max: SCALE_MAX, ticks: { stepSize: 0.5, font: { size: 9 } }, grid: { color: 'rgba(148,163,184,0.25)' } },
+                    x: { ticks: { font: { size: 9, weight: '700' } }, grid: { display: false } } } }
+      }, 340, 270) : '';
+      const chartsHtml = (radarUrl || barUrl) ? `<div style="display:flex;gap:8px;margin-top:8px">
+          ${radarUrl ? `<div style="flex:1;border:1px solid #e2e8f0;border-radius:6px;padding:5px 6px"><div style="font-weight:800;font-size:.95em;margin-bottom:2px">Асуулт бүрийн оноо (дугаар = хүснэгтийн #)</div><img src="${radarUrl}" style="width:100%;height:auto;display:block"></div>` : ''}
+          ${barUrl ? `<div style="flex:1;border:1px solid #e2e8f0;border-radius:6px;padding:5px 6px"><div style="font-weight:800;font-size:.95em;margin-bottom:2px">Хичээл тус бүрийн дундаж оноо</div><img src="${barUrl}" style="width:100%;height:auto;display:block"></div>` : ''}
+        </div>` : '';
+
+      const page1 = `<div class="rp">
+        ${header('Үнэлгээ')}
+        <div class="rp-kpis">
+          <div class="rp-kpi"><span>Хичээл</span><b>${shownCourses.length}</b></div>
+          <div class="rp-kpi"><span>Суралцагч</span><b>${t.totalEnrolled || '—'}</b></div>
+          <div class="rp-kpi"><span>Судалгаа өгсөн</span><b>${t.allResponsesCount}</b></div>
+          <div class="rp-kpi"><span>Дундаж оноо</span><b>${f2(t.actualScore || null)} <small style="font-size:.6em;color:#64748b">/ ${SCALE_MAX}</small></b></div>
+          <div class="rp-kpi"><span>Биелэлт</span><b>${fmtPct(t.goalSatisfactionPct)}</b></div>
+          <div class="rp-kpi"><span>Төлөв</span><b style="font-size:1em;margin-top:3px"><span class="rp-badge ${tier.cls}">${tier.label}</span></b></div>
+        </div>
+        <h3>Судалгааны асуулт бүрийн дундаж оноо (хичээлээр)</h3>
+        <table>
+          <thead><tr><th style="width:22px">#</th><th>Үзүүлэлт</th>
+            ${shownCourses.map(c => `<th style="width:${colW}px">${escapeHtml(c.courseCode || '')}<br><span style="font-weight:600;color:#64748b">${escapeHtml(c.group || '')}</span></th>`).join('')}
+            <th style="width:${colW}px">Дундаж</th></tr></thead>
+          <tbody>${qRows || `<tr><td colspan="${shownCourses.length + 3}" class="q" style="text-align:center;color:#94a3b8">Үнэлгээ ирээгүй</td></tr>`}
+            <tr class="sum"><td></td><td class="q">Хичээлийн дундаж оноо</td>${shownCourses.map(c => { const v = courseAvg(c); return `<td class="n">${f2(v)}</td>`; }).join('')}<td class="n">${f2(t.actualScore || null)}</td></tr>
+            <tr class="sum"><td></td><td class="q">Биелэлт (оноо ÷ ${SCALE_MAX})</td>${shownCourses.map(c => { const v = courseAvg(c); return `<td class="n">${fmtPct(pctOf(v ? Number(v.toFixed(2)) : 0))}</td>`; }).join('')}<td class="n">${fmtPct(t.goalSatisfactionPct)}</td></tr>
+            <tr><td></td><td class="q">Судалгаа өгсөн / суралцагч</td>${shownCourses.map(c => `<td class="n">${c.respondentSet ? c.respondentSet.size : 0}${c.enrolledCount ? ' / ' + c.enrolledCount : ''}</td>`).join('')}<td class="n">${t.allResponsesCount}</td></tr>
+          </tbody>
+        </table>
+        <div style="margin-top:4px;font-size:.85em;color:#64748b">${shownCourses.map(c => `<b>${escapeHtml(c.courseCode || '')}</b> ${escapeHtml(String(c.courseName || '').replace(c.courseCode || '', '').replace(/\(Бүлэг[^)]*\)/, '').trim())}`).join(' · ')}</div>
+        ${top ? `<div class="rp-notes">
+          <div class="rp-note g"><b>Хамгийн өндөр:</b> ${escapeHtml(top.q)} — <b>${f2(top.v)}</b></div>
+          <div class="rp-note w"><b>Хамгийн бага:</b> ${escapeHtml(bot.q)} — <b>${f2(bot.v)}</b></div>
+        </div>` : ''}
+        ${chartsHtml}
+        ${foot('1/2')}
+      </div>`;
+
+      // --- 2-р хуудас: санал (давхардлыг нэгтгэж ×n) ---
+      const groups = shownCourses.map(c => {
+        const m = new Map();
+        (c.comments || []).forEach(txt => {
+          const k = normText(txt);
+          if (!k) return;
+          const e = m.get(k); if (e) e.n++; else m.set(k, { text: String(txt).trim(), n: 1 });
+        });
+        return { c, items: [...m.values()] };
+      }).filter(g => g.items.length);
+      const totalCmt = groups.reduce((a, g) => a + g.items.reduce((b, x) => b + x.n, 0), 0);
+      const page2 = `<div class="rp">
+        ${header('Суралцагчдын санал')}
+        <h3>Суралцагчдын санал, хүсэлт (${totalCmt}) <span style="font-weight:600;color:#64748b;font-size:.85em">· ижил санал ×тоогоор нэгтгэв</span></h3>
+        ${groups.length ? `<div class="rp-cmts">${groups.map(g => `
+          <div class="rp-cmt-course"><h4>${escapeHtml(g.c.courseCode || '')} ${escapeHtml(g.c.group ? '· ' + g.c.group : '')}</h4>
+            ${g.items.map(x => `<p class="rp-cmt"><i>•</i> ${escapeHtml(x.text)}${x.n > 1 ? ` <i>×${x.n}</i>` : ''}</p>`).join('')}
+          </div>`).join('')}</div>`
+          : '<p style="color:#94a3b8">Бичгээр ирүүлсэн санал, хүсэлт бүртгэгдээгүй.</p>'}
+        ${foot('2/2')}
+      </div>`;
+
+      return [page1, page2];
+    }
+
+    // Хуудсыг A4-т багтаах: үсгийн хэмжээг 10px → 6.5px хүртэл багасгана
+    function fitPage(el) {
+      for (let fs = 10; fs >= 6.5; fs -= 0.5) {
+        el.style.fontSize = fs + 'px';
+        if (el.scrollHeight <= PDF_H) return;
+      }
+    }
+
+    async function generateTeachersPdf(names) {
+      if (!window.html2canvas || !window.jspdf) {
+        showToast('PDF сан ачаалагдаагүй байна (интернэт шалгана уу)', 'error');
+        return;
+      }
+      const btn = document.getElementById('btnPdfDownload');
+      if (btn) btn.disabled = true;
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PDF_W + 'px;z-index:-1';
+      host.innerHTML = `<style>${PDF_CSS}</style>`;
+      document.body.appendChild(host);
+      try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+        let first = true;
+        for (let i = 0; i < names.length; i++) {
+          showToast(`PDF бэлтгэж байна: ${i + 1}/${names.length} — ${names[i]}`, 'info');
+          for (const html of teacherPdfPages(names[i])) {
+            const wrap = document.createElement('div');
+            wrap.innerHTML = html;
+            const page = wrap.firstElementChild;
+            host.appendChild(page);
+            fitPage(page);
+            const canvas = await html2canvas(page, { scale: 2, backgroundColor: '#ffffff', logging: false, width: PDF_W, windowWidth: PDF_W });
+            // Багтаагүй бол (маш олон санал) хэд хэдэн хуудсанд хуваана
+            const pagePx = Math.round(canvas.width * (297 / 210));
+            for (let y = 0; y < canvas.height; y += pagePx) {
+              const sliceH = Math.min(pagePx, canvas.height - y);
+              if (sliceH < 20 && y > 0) break;
+              const c2 = document.createElement('canvas');
+              c2.width = canvas.width; c2.height = pagePx;
+              const ctx = c2.getContext('2d');
+              ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c2.width, c2.height);
+              ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+              if (!first) pdf.addPage();
+              pdf.addImage(c2.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
+              first = false;
+            }
+            page.remove();
+          }
+        }
+        const fname = names.length === 1 ? `Багшийн_тайлан_${names[0]}.pdf` : `Багш_нарын_тайлан_${names.length}.pdf`;
+        pdf.save(fname.replace(/[\\/:*?"<>|]/g, '_'));
+        showToast(`PDF татагдлаа: ${names.length} багш`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('PDF үүсгэхэд алдаа гарлаа: ' + err.message, 'error');
+      } finally {
+        host.remove();
+        if (btn) btn.disabled = false;
+      }
+    }
 
     // ================= RADAR HELPERS (судалгааны template-ээр) =================
     function radarLabel(title, idx) {
